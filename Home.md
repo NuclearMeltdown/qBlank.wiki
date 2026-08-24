@@ -16,6 +16,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 | [Latency](Latency) | The capture path end to end, and the four decisions that make it short |
 | [Source and signal](Source-and-signal) | Device enumeration, format forcing, the analogue video standard |
 | [Colour range and matrix](Colour-range-and-matrix) | Why the range is measured from the pixels rather than read from the format |
+| [Signal detection](Signal-detection) | Telling snow from a scene cut, and the empty state |
 | [Deinterlacing](Deinterlacing) | How interlace is detected, and what the five modes actually do |
 | [The composite filter](The-composite-filter) | Dot crawl, rainbow shimmer, and the two halves that remove them |
 | [Cropping and geometry](Cropping-and-geometry) | Automatic border detection, rotation, line doubling, aspect |

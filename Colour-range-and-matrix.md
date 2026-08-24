@@ -120,3 +120,9 @@ four coefficients from `MatrixCoefficients()`.
 
 The statistics overlay at detail level 2 shows what was decided, so a wrong
 verdict is visible rather than merely felt.
+
+## Related
+
+The same "is there anything in this frame" question, asked continuously rather
+than once, is what drives the empty state — see
+[Signal detection](Signal-detection).
