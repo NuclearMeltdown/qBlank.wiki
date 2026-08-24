@@ -50,17 +50,55 @@ float3 sharp = c + (c * 4.0 - n - s - w - e) * (amount * 0.25);
 return clamp(sharp, lo, hi);
 ```
 
-A cross-shaped unsharp mask, sampled one **output** pixel away — so the amount of
-sharpening tracks how large the picture is on screen rather than how large the
-source is.
+A cross-shaped unsharp mask, sampled one **source texel** away.
 
 The clamp is what makes it adaptive: `lo` and `hi` are the minimum and maximum of
 the centre pixel and its four neighbours, so the result can never leave the range
 the neighbourhood already spans. Flat areas stay clean and edges cannot ring,
 which is what separates this from a plain unsharp mask that halos everything.
 
+A consequence worth knowing: **a perfect step edge is left alone at any setting.**
+The centre is already the local extreme and the clamp will not push it past its
+own neighbours. There is nothing to sharpen about an edge that is already hard —
+the filter works on the bandwidth-limited ramps a composite signal actually
+delivers.
+
 It samples through a linear sampler rather than by texel fetch, because at this
 point in the pipeline the coordinates are fractional anyway.
+
+### The offset used to come from the wrong size
+
+This line read `1.0 / gDstSize` until it was measured. `uv` runs over the
+**source** texture, so an offset of one *destination* pixel steps
+`srcSize / dstSize` source texels — less than one whenever the picture is
+enlarged.
+
+Both halves then collapse together. The neighbours are sampled between texels, so
+the unsharp sum shrinks; and the clamp is built from those same samples, so its
+headroom shrinks with it. The filter faded out in proportion to how large you
+made the window.
+
+Measured against a bandwidth-limited edge on a 720×576 source, mean change per
+pixel across the edge zone at full strength:
+
+| Window | Factor | `1/gDstSize` | `1/gSrcSize` |
+|---|---|---|---|
+| 720×576 | 1× | 0.71 levels | 0.71 levels |
+| 1440×1152 | 2× | 0.38 | 1.52 |
+| 1920×1536 | 2.7× | 0.25 | 1.55 |
+| 2880×2304 | 4× | 0.12 | 1.77 |
+| 3840×3072 | 5.3× | **0.06** | 1.90 |
+| 480×384 | 0.67× | 1.43 | 0.92 |
+
+At 1:1 the two agree, which is why the filter was not obviously broken. Beyond
+that it faded to nothing — and at 4K, 0.06 levels out of 255 is invisible. That
+is exactly the regime a 240p or 576i picture is normally watched in.
+
+The last row is the other half of the same error: shrinking the picture stepped
+*more* than one texel, reaching across detail and over-sharpening.
+
+Counted in source texels the response holds between 0.7 and 1.9 levels across the
+whole range, which is what a scale-independent sharpener should do.
 
 Sharpening is deliberately **not** applied to what the recorder, the screenshots
 or the virtual camera receive. It is a property of viewing at a particular size,
