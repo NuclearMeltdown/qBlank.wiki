@@ -64,7 +64,7 @@ else                                                              verdict = Pict
 | Constant | Value | Why |
 |---|---|---|
 | `kSignalFlatSpan` | 16 | Wide enough to cover the noise a decoder puts on a muted output, narrow enough that a dim night scene still clears it |
-| `kSignalSnowDelta` | 48 | Two independent uniform samples average 85 apart; measured fast motion sits at 17 |
+| `kSignalSnowDelta` | 65 | Two independent uniform samples average 85 apart; measured fast motion reaches 52, and the two errors are not equally bad — see below |
 | `kSignalSnowSpan` | 96 | So a hard cut between two *flat* colours cannot be mistaken for snow |
 
 Nothing here latches. Unlike the range and interlace verdicts, a signal can come
@@ -86,7 +86,7 @@ Checked against synthetic signals replicating the exact classification:
 | Fade to black | Flat | 2 | 2 |
 
 That last row is the important one. A hard cut between two busy scenes lands
-**inside the snow band** — 72 against a threshold of 48. Snow and cuts genuinely
+**inside the snow band** — 72 against a threshold of 65. Snow and cuts genuinely
 overlap in magnitude, and no threshold separates them: pushing it above 72 would
 start missing real snow, which averages 85 and can sit lower after a decoder's
 own filtering.
@@ -104,13 +104,30 @@ Neither failure verdict is acted on the instant it appears.
 | Flat, and the decoder reports no lock | 2.0 s | No reason to wait on a second opinion |
 
 Snow started at 1.0 s and was raised after the detector met real content. On a
-live racing demo, steady fast motion reads a change of **37** against a
-threshold of 48 — far less headroom than the synthetic estimate of 17 — and a
-fade-and-cut between scenes produced a burst of `Snow, Picture, Flat, Picture,
-Snow` inside 1.2 seconds. None of those held long enough to show the idle screen
-even at 1.0 s, but the margin was thinner than it should be, and widening the
-time costs nothing: an unterminated input does not stop being snow after two
-seconds.
+live racing demo, steady fast motion reads a change of **37**, far above the
+synthetic estimate of 17, and a fade-and-cut between scenes produced a burst of
+`Snow, Picture, Flat, Picture, Snow` inside 1.2 seconds. None of those held long
+enough to show the idle screen even at 1.0 s, but the margin was thinner than it
+should be, and widening the time costs nothing: an unterminated input does not
+stop being snow after two seconds.
+
+## Why the threshold is 65 and not 48
+
+The same correction, applied to the other axis. 48 was the first value tried,
+chosen off the synthetic estimate of 17 for fast motion. Live 1080p60 with a
+busy animated background reaches **52** and sits in the high forties for seconds
+at a time, so 48 had no margin at all and the verdict flipped several times a
+second.
+
+Sixty-five, because the two errors are not equally bad:
+
+- **Too low** and a moving picture is declared dead and covered by the idle
+  screen. That is the one outcome nobody can work around.
+- **Too high** and snow goes unrecognised — at which point you simply see the
+  snow, which tells you exactly what the idle screen would have.
+
+The persistence window is the second line of defence, and the reason a threshold
+this generous is safe: a hard cut at 72 crosses it, but not for two seconds.
 
 Simulated over a stream of measurements at ten a second:
 

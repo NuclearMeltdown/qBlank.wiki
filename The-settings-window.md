@@ -412,7 +412,7 @@ if (::GetWindowRect(host, &outer)) {          // including the title bar
 }
 ```
 
-Mapping client to client — with `AdjustWindowRectEx` to convert between them —
+Mapping client to client — with `AdjustWindowRect` to convert between them —
 looks right and is not: the embedded panel counts **its own ImGui title bar** as
 part of its area, while a real window's client area starts *below* the Windows
 title bar. The difference between the two bars shifted the panel a few pixels on

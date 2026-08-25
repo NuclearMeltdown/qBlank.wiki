@@ -92,8 +92,8 @@ exactly how a real interlaced source gets called progressive.
 
 ## Field order
 
-Asked of the media type first (`AM_INTERLACE_FIELD_PATTERN_FIELD1FIRST` and
-friends) and overridable in the Picture tab. Guessing wrong does not soften the
+Asked of the media type first (`AMINTERLACE_Field1First` in the
+`VIDEOINFOHEADER2`) and overridable in the Picture tab. Guessing wrong does not soften the
 picture — it makes it judder, because the fields are shown in the wrong temporal
 order and the picture steps backwards every second field.
 

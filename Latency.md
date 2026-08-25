@@ -119,7 +119,8 @@ draws when one of three things is true:
 ```cpp
 const bool wokeOnPicture = lastWait_ == WAIT_OBJECT_0 && lastWaitHadEvent_;
 const bool fieldDue      = secondFieldPending_ && nowQpc >= secondFieldQpc_;
-if (wokeOnPicture || fieldDue || sinceRenderMs >= 200.0) {
+const double idleFloor   = IdleFloorMs();
+if (wokeOnPicture || fieldDue || sinceRenderMs >= idleFloor) {
   lastRenderQpc_ = nowQpc;
   RenderFrame();
 }
@@ -147,8 +148,20 @@ if (wokeOnPicture || fieldDue || sinceRenderMs >= 200.0) {
   [The settings window](The-settings-window)): a schedule must not be
   conditional on the message queue being quiet. Asking the clock instead is both
   correct and cheaper.
-- **`sinceRenderMs >= 200`** — a floor, so level meters and toasts keep moving
-  when there is no signal at all.
+- **`sinceRenderMs >= idleFloor`** — a floor, so something on screen that has to
+  move keeps moving when no pictures are arriving at all. `App::IdleFloorMs()`
+  returns **200 ms** for the video, which needs no floor of its own — nothing
+  arrived, so there is nothing new to show — and **16 ms** whenever the frame
+  contains something that animates by itself: the embedded settings panel, the
+  crop picker, a toast, the volume display.
+
+  The distinction is not whether a signal is present but whether anything on
+  screen has to move. With a source running, its own rate sets the pace and this
+  floor never applies. Without one, the embedded panel used to be drawn by this
+  loop at the video's floor and ran at a measured **4.7 frames a second**.
+
+  The wait below is capped to match: a floor is worthless if the loop sleeps for
+  longer than the floor is.
 
 Everything else the message loop wakes up for — mouse moves, timer messages,
 the settings window's own traffic — deliberately does **not** trigger a redraw.
