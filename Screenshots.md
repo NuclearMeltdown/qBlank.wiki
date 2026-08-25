@@ -1,11 +1,12 @@
 # Screenshots
 
 `src/record/screenshot.cpp`, `src/render/video_renderer.cpp`
-(`GrabStill`, `GrabStillHalf`)
+(`GrabStill`, `GrabStillHalf`), `src/render/d3d_context.cpp` (`GrabBackBuffer`)
 
 F10 by default. Written at **source resolution**, after crop, deinterlacing and
 rotation, and **before the interface is drawn** — so no toolbar, no statistics
-overlay, no toast in the picture.
+overlay, no toast in the picture. **Include the interface** in the Recording tab
+moves the grab to the other side of that line; see below.
 
 ## SDR: PNG and JPEG
 
@@ -32,8 +33,9 @@ pixel, 1.0 meaning diffuse white**.
 itself writes for an HDR screenshot — and therefore what the Photos app opens as
 one rather than as a dark mess.
 
-Costs nothing: Windows ships the encoder, so screenshots stay the one part of
-CapView that never needs ffmpeg.
+Costs nothing: Windows ships the encoder, so this is the HDR format that can be
+written on a machine where nobody has pressed the download button. AVIF, below,
+is the one screenshot format that cannot.
 
 `paperWhiteNits` is passed in because scRGB fixes its own 1.0 at eighty nits, so
 the linear values have to be scaled into that convention.
@@ -52,6 +54,33 @@ dependency, only a newly required one, and the format picker says so.
 Nothing would know to read it as HDR. PNG has no place to say "this is on the PQ
 curve" that any viewer acts on, so a 16-bit PNG of HDR content is a file full of
 correct numbers that every program displays wrongly.
+
+## Including the interface
+
+`RenderFrame` has two grab points, and the setting decides which one fires.
+
+The default is immediately after `renderer_.Draw()` and before
+`ImGui_ImplDX11_NewFrame()`, which is why nothing of the interface can reach the
+file. The other is after the draw data has been rendered and before
+`d3d_.EndFrame()` — the only moment the back buffer holds the finished window,
+since under the flip model its contents are undefined once the present has
+happened.
+
+`D3DContext::GrabBackBuffer()` reads it through a staging texture and swizzles
+BGRA to RGBA. Alpha is **set** rather than carried over: what looks opaque on
+screen has to be opaque in the file.
+
+Two consequences worth knowing before turning it on:
+
+- The result is the size of the **window**, not of the source. It is the scaled
+  picture, letterboxing included, not the source pixels.
+- It is always **SDR**. With HDR output the back buffer is scRGB in half floats,
+  and converting that to SDR unverified would mean shipping untested colour
+  maths, so the grab is refused, the picture alone is saved instead, and the
+  message says so.
+
+A separate settings window is its own top-level window with its own swapchain,
+so it does not appear either way. The embedded panel does.
 
 ## File naming
 

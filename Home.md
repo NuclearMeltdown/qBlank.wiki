@@ -31,14 +31,14 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 | [Encoder settings](Encoder-settings) | One set of names translated into four vendors' own |
 | [ffmpeg](ffmpeg) | Locating it, downloading it, and probing what the hardware can do |
 | [Audio](Audio) | WASAPI passthrough, drift correction, the microphone, track layout |
-| [Screenshots](Screenshots) | PNG, JPEG, JPEG XR and AVIF, and why WIC rather than ffmpeg |
+| [Screenshots](Screenshots) | PNG, JPEG, JPEG XR and AVIF, why WIC rather than ffmpeg, and the two grab points |
 | [Virtual camera](Virtual-camera) | The Media Foundation source, the shared section, and the DLL name problem |
 
 ## The program itself
 
 | Page | What it covers |
 |---|---|
-| [The settings window](The-settings-window) | Two windows on one device, and the stutter that took three fixes |
+| [The settings window](The-settings-window) | A window of its own, what it shows for which source, and the stutter that took three fixes |
 | [Configuration and profiles](Configuration-and-profiles) | What is stored, where, and what a profile holds |
 | [Updates](Updates) | Checking GitHub, and replacing a running executable |
 | [Shortcuts](Shortcuts) | The key list and how rebinding works |
