@@ -196,13 +196,34 @@ few pixels across; a picture that is really moving moves in broad shapes.
 for (int dx = -3; dx <= 3; ++dx) { s0 += LumaFrameAt(…, 0); … }   // seven samples
 float mhi = max(max(s0, s1), max(s2, s3)) * 0.142857;
 float mlo = min(min(s0, s1), min(s2, s3)) * 0.142857;
-return 1.0 - saturate((mhi - mlo - 0.02) * 12.0);
+return 1.0 - saturate((mhi - mlo - gMotionSlack) * gMotionSlope);
 ```
 
 Seven horizontal samples is a little over two cycles of the colour subcarrier, so
 the shimmer averages itself away before it is ever asked about, and real movement
-comes through untouched. Then five levels out of 255 of slack (`0.02`), and full
-suppression twenty-odd levels later (`× 12`).
+comes through untouched. Then a slack, and a flank.
+
+### Avoid ghosting
+
+Where the gate lets go is the whole trade, so it is a checkbox — **Avoid
+ghosting**, next to the averaging that it governs.
+
+The filter can only average, and averaging across movement is smearing. That
+cannot be computed away, only moved, which is why this is a setting rather than
+a better default.
+
+| | Slack | Fully closed at | What you get |
+|---|---|---|---|
+| **off** — crawl first | 5 levels | 26 levels | slow, low-contrast movement is averaged with three older copies of itself: a trail |
+| **on** — ghosting first | 5 levels | 9 levels | moving edges stay clean; slow areas keep some crawl, where the demodulator picks the work back up |
+
+**The slack does not move, deliberately.** Five levels out of 255 is not a
+sensitivity setting — it is the card's noise floor. Setting it to zero was tried
+and is wrong: it makes the filter switch on and off on a still picture, which
+gains nothing and looks worse than either operating point.
+
+Only the flank moves. Between 9 and 26 levels lies exactly the band of slow,
+low-contrast movement where the trail becomes visible.
 
 ## The spatial half: synchronous demodulation
 
@@ -276,6 +297,18 @@ r = clamp(r, 2, 12);
 | Horizontal sharpness | −7 % | −11 % | −14 % | −17 % | −25 % | −39 % |
 
 In practice a value of 0.1 on the slider is already enough for most material.
+
+### The slider snaps to its steps
+
+The window is an integer count of samples, clamped to 2–12, so a continuous
+slider has a great many positions that compute the same window and change
+nothing. `BuildDotCrawlSteps()` walks the slider's range, collects the distinct
+windows it produces, and the control snaps to those — nine steps on PAL, plus
+off.
+
+A slider that moves without changing anything is claiming something untrue. The
+label reads `step 4 of 9` rather than a number with no meaning, and the line
+underneath says what that step costs.
 
 ### Counted in cycles, not in pixels
 

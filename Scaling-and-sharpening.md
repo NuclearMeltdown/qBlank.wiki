@@ -229,6 +229,38 @@ It needs real output resolution to read as a mask rather than as a colour cast:
 at 1080p over a 240p source each source line is four output pixels tall and a
 triad is three across, which is about the floor.
 
+### Both are capped at 0.5
+
+Not a taste judgement — beyond half strength the compensation cannot hold the
+colour. Scanlines and the mask both darken by construction and both divide the
+result by the profile's mean to put the brightness back; the further the trough
+goes, the more the division has to lift the peak, and past 0.5 that lift starts
+clipping channels apart from one another. What arrives is not a stronger effect
+but a colour cast.
+
+The setting is clamped on load as well as in the control, so an edited
+configuration file cannot reach past it either.
+
+### The lift is limited by the brightest channel
+
+Even below 0.5 the compensation must not be allowed to clip, so the gain is
+capped by whatever headroom the pixel actually has:
+
+```hlsl
+float peak = max(max(rgb.r, rgb.g), rgb.b);
+if (peak > 1e-4) {
+  float headroom = 1.0 / peak;
+  gain = min(gain, max(headroom, 1.0));
+}
+rgb *= gain;
+```
+
+Clipping one channel and not the others is what turns a bright area a different
+colour. Capping the gain by the peak channel means the pixel gets darker than
+the ideal compensation would like, which is a change in brightness — and a
+brightness error is far less visible than a hue error. `max(headroom, 1.0)`
+keeps the cap from ever pulling a pixel *below* where it started.
+
 ## Where the picture lands
 
 `VideoRenderer::videoRect()` reports the rectangle the picture occupies in client

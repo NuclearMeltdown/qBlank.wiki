@@ -20,7 +20,8 @@ coordinates through `videoRect()`.
 ## Automatic crop: the Detect button
 
 `AnalyzeContentBounds()` runs continuously on the CPU over the raw capture
-buffer, and Detect simply applies whatever it has currently measured.
+buffer, and Detect applies what it has measured — unless too much of the picture
+would go, which is its own section below.
 
 ### What counts as picture
 
@@ -97,6 +98,38 @@ if (source_.bottomUp) { const int t = h - 1 - bottom; bottom = h - 1 - top; top 
 
 Both scans step, so each far edge can fall one step short and is nudged outward
 by the step size before being stored.
+
+### When Detect refuses
+
+The measurement finds the edges of what is not black. It cannot tell a border
+from a part of the picture that simply is not lit at this moment — and a console
+sitting on its home screen or a splash logo is exactly that case. Cropping there
+throws away picture area and keeps the logo.
+
+So `DetectCrop()` asks how much would survive, and the statistic is **area**:
+
+```cpp
+if (partW * partH < 0.5 || partW < 0.4 || partH < 0.4) { /* refuse, and say why */ }
+```
+
+A real border eats one direction. A logo on black eats both. Measured, on a
+720×480 signal:
+
+| | Width | Height | Area | |
+|---|---|---|---|---|
+| GameCube home screen | 48 % | 77 % | **37 %** | refused |
+| 2.35:1 in 4:3 — the widest border that is still a border | 100 % | 57 % | 57 % | applied |
+| 4:3 in 16:9 | 75 % | 100 % | 75 % | applied |
+| PAL overscan | 93 % | 93 % | 87 % | applied |
+
+Over the edges alone that would be five points of margin; over the area it is
+twenty. The second condition is only against the degenerate case — a narrow
+strip can hold half the area and still be no border.
+
+The refusal names the number it refused on, so it can be checked rather than
+believed. Six consecutive live measurements of the GameCube home screen came out
+between 35 % and 37 %; that they moved at all is its own evidence, since a
+border does not wander and a rotating cube does.
 
 ## Line doubling
 

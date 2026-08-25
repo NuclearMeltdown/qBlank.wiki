@@ -163,23 +163,54 @@ place.
 
 Measured after: **125 pumps a second** against the timer's seven.
 
-### The ceiling matters as much as the hook
-
-```cpp
-if (lastModalTick_ != 0 && now - lastModalTick_ < 30) return;
-```
+### The ceiling: three tries, and the answer was to have none
 
 Rendering on every `WM_MOVING` puts a whole frame — shaders, readbacks, two
 presents — between each mouse movement and the window following it, which trades
 one kind of stutter for another. That was the second wrong fix: the preview ran
-beautifully and the *window* lagged behind the cursor.
+beautifully and the *window* lagged behind the cursor. So a ceiling went in:
 
-Thirty a second, not eighty. The preview has nothing more to show than the
-capture card delivers, and every frame drawn here is time the window is not
-following the mouse.
+```cpp
+if (lastModalTick_ != 0 && now - lastModalTick_ < 30) return;   // wrong
+```
 
-Measured during a drag: a preview frame costs **0.6 to 0.8 ms** and the window
-keeps running at better than thirty a second.
+**That number was visible.** Dragging the window dropped the preview from 60 to
+33 frames — not because anything was overloaded, but because it had been decided
+here.
+
+The obvious repair was to pace against the source's measured frame rate. It made
+things **worse**, and for two reasons that multiplied:
+
+- **PAL delivers 25 frames and the preview shows 50 deinterlaced fields.** Pacing
+  on the frame rate throws away half of what there is to show.
+- **`GetTickCount` advances in 15.6 ms steps.** Every threshold rounds up to the
+  next multiple: 40 ms becomes 46.8, which is **21.4 frames a second**. That is
+  what was measured. The old 30 ms rounded to 31.2 — the 32 seen before.
+
+Any number is wrong here. Whether there is something new to show is known only
+to the loop upstairs, which has decided it for the ordinary case all along, so
+`PumpModalFrame` now decides nothing:
+
+```cpp
+void SettingsHost::PumpModalFrame() {
+  if (!onFrame_ || inFrameCallback_) return;
+  inFrameCallback_ = true;
+  onFrame_();
+  inFrameCallback_ = false;
+}
+```
+
+The callback in `App` applies the same three conditions as the main loop — a new
+picture, a field falling due, a slow floor (see [Latency](Latency)). The capture
+card's event is auto-reset, so testing it with a zero wait is the same
+consumption the main loop performs, and that loop is not running at the time.
+
+The `WM_TIMER` floor went from 16 ms to 10, the smallest Windows accepts
+(`USER_TIMER_MINIMUM`). A wake-up without a new picture now costs only the
+question of whether there is one, so it may be asked more often than 60 Hz needs.
+
+Measured during a drag: a preview frame costs **0.6 to 0.8 ms**, and the preview
+runs at the source's rate rather than at a rate chosen here.
 
 `inFrameCallback_` guards against reentrancy, since the frame callback can itself
 pump messages.
@@ -217,17 +248,22 @@ with. Closing the settings window blanked the entire interface until restart.
 That was patched by rebuilding the texture on the way out; with two atlases
 there is nothing to patch.
 
-## Open: black patches on an interlaced source
+## Black patches on an interlaced source: fixed
 
 Reported against 1.7: with the settings in their own window, the preview
-occasionally flickers black in places. Only with the analogue, interlaced
-source.
+occasionally flickered black in places. Only with the analogue, interlaced
+source. **Gone as of 1.9**, confirmed on the hardware that showed it.
 
-**Not yet reproduced here.** Two attempts, both defeated by the instrument
-rather than by the bug: screen capture runs at about twenty frames a second
-against a sixty frame preview, so a single dropped frame is caught roughly one
-time in three, and on moving content a per-pixel "darker than both neighbours"
-test flags every moving edge in the picture.
+It was never reproduced by instrumentation here. Two attempts, both defeated by
+the instrument rather than by the bug: screen capture runs at about twenty
+frames a second against a sixty frame preview, so a single dropped frame is
+caught roughly one time in three, and on moving content a per-pixel "darker than
+both neighbours" test flags every moving edge in the picture.
+
+What found it was the report itself — that it only happened on the interlaced
+source. That pointed at the field schedule rather than at the renderer, and the
+`WAIT_TIMEOUT` bug below was sitting there: with the dialog open, every second
+field was dropped. Fixing it made the flicker stop.
 
 Ruled out along the way, each by reading rather than by guessing:
 
@@ -238,24 +274,27 @@ Ruled out along the way, each by reading rather than by guessing:
 - **Repeated `SetMaximumFrameLatency` calls.** `D3DContext::SetFrameLatency`
   already returns early when the value has not changed.
 
-One genuine defect *was* found on the same trail and is fixed: with the settings
-window open, the message queue never goes quiet, so the second field of every
-interlaced frame was being dropped — see [Latency](Latency). Whether that was
-also the flicker is unknown; it is a different symptom, and claiming it as the
-cause without a reproduction would be guessing twice.
+The defect behind it: with the settings window open, the message queue never
+goes quiet, so the second field of every interlaced frame was being dropped —
+see [Latency](Latency). On a still picture that is invisible; on moving
+interlaced content half the fields going missing is exactly the kind of thing
+that reads as flicker.
 
-The next step, when a live interlaced source is available, is to instrument
-`RenderFrame` rather than photograph the screen.
+Worth recording that the cause was reached from *which sources it happened on*
+rather than from a reproduction. Two reproduction attempts had already failed,
+and both of them were measuring the wrong thing.
 
 ## What is left, and whose it is
 
-**Dragging the settings window across the preview still hitches slightly.** That
-one is not CapView's to fix.
+**The settings window itself does not always move perfectly smoothly.** The
+preview no longer cares what the window does — that part is fixed — but the
+window can still hitch as it follows the cursor.
 
-The work is not the problem — 0.6 to 0.8 ms a frame, measured. Two overlapping
-windows have to be composed together by the desktop, and one of them is
-repainting thirty times a second. Dragging the dialog onto another monitor, or
-off the preview, makes it go away.
+The work is not the problem: 0.6 to 0.8 ms a frame, measured. What is left is
+the desktop's. Two overlapping windows have to be composed together by DWM, and
+one of them is repainting at the capture card's rate. Dragging the dialog onto
+another monitor, or off the preview, makes it go away — which is the test that
+says whose it is.
 
 ## Three smaller things that were also wrong
 
@@ -286,6 +325,36 @@ into the other.
 
 Switching between embedded and separate destroys and rebuilds the window, so it
 came up wherever Windows decided each time.
+
+**Each form remembering its own position is not the answer** — that was the
+first fix, and it produced two windows that each reappeared where *it* had last
+been, so switching modes still made the panel jump across the screen. What is
+wanted is a handover: the separate window opens exactly where the embedded panel
+was standing, and the other way round.
+
+That handover has to be measured **outer edge to outer edge**:
+
+```cpp
+RECT outer = {};
+if (::GetWindowRect(host, &outer)) {          // including the title bar
+  POINT inMain = {outer.left, outer.top};
+  ::ScreenToClient(hwnd_, &inMain);
+  config_.app.settingsPanelX = inMain.x;
+  config_.app.settingsPanelY = inMain.y;
+  config_.app.settingsPanelW = outer.right - outer.left;
+  config_.app.settingsPanelH = outer.bottom - outer.top;
+}
+```
+
+Mapping client to client — with `AdjustWindowRectEx` to convert between them —
+looks right and is not: the embedded panel counts **its own ImGui title bar** as
+part of its area, while a real window's client area starts *below* the Windows
+title bar. The difference between the two bars shifted the panel a few pixels on
+every switch, down one way and up the other. Outer edges assume nothing about
+what is inside.
+
+The failsafe stays: a separate window dragged outside the main window has no
+sensible embedded position, so the panel is centred in the preview instead.
 
 `SettingsHost::placement()` reads `GetWindowPlacement` — the **restored**
 rectangle, not the current one, so a window read while minimised or maximised is

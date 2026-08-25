@@ -156,6 +156,15 @@ Before that was true, the pipeline measured **235 draws a second on a source
 delivering 25**, because a second window on screen produces a steady stream of
 messages and every one of them was being treated as a reason to redraw.
 
+These same three conditions are what the settings window's drag loop applies as
+well. While a window is being dragged, Windows keeps the thread to itself and
+this loop does not run at all, so the preview is driven from a message the
+dialog receives instead — but the decision of whether to draw is identical, down
+to consuming the same auto-reset capture event with a zero wait. Two different
+ways in, one rule. See
+[The settings window](The-settings-window#the-ceiling-three-tries-and-the-answer-was-to-have-none)
+for the two wrong versions that came before it, both of which were a number.
+
 ## Where the remaining milliseconds are
 
 The 1 ms figure is frame age at draw time. It does not include, and CapView
