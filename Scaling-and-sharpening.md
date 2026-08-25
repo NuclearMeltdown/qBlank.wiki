@@ -33,6 +33,74 @@ Both Catmull-Rom and Lanczos3 are written as real loops with weights computed pe
 tap, not as unrolled tap lists — for the same shader-compile reason as the
 composite filter's chroma loop.
 
+## The native pixel grid
+
+`SampleNativeGrid()` in the scale pass. Off by default; set the source's real
+horizontal pixel count and it resolves every output pixel to the console's own
+pixel instead of to a fraction of one.
+
+### The problem it solves
+
+A capture card samples the active line at a fixed rate — 720 samples for BT.601,
+whatever the source is doing. A SNES draws **256** pixels across that same line,
+so each console pixel lands on about **2.8 samples**. Not a whole number, and
+already low-pass filtered by the card.
+
+Scale that straight to a window and the pixel boundaries fall wherever the
+arithmetic puts them: some console pixels come out three output blocks wide,
+some four, and the edges between them are soft in a way that changes across the
+picture. That is why upscaled pixel art usually looks slightly wrong even when
+it is sharp.
+
+### What it does
+
+```hlsl
+float n    = floor(uv.x * (float)gNativeWidth);   // which console pixel
+float span = gSrcSize.x / (float)gNativeWidth;    // how many samples it covers
+float x0   = n * span, x1 = x0 + span;
+
+for (int k = 0; k < 16; ++k) {
+  int x = first + k;
+  if ((float)x >= x1) break;
+  float cover = min((float)x + 1.0, x1) - max((float)x, x0);
+  sum += texSrc.Load(int3(clamp(x, 0, maxX), row, 0)).rgb * cover;
+  weight += cover;
+}
+return sum / max(weight, 1e-4);
+```
+
+The partial-coverage weighting at each end is the part that matters. At 2.8
+samples per pixel the boundaries land *inside* a sample two times out of three,
+so averaging whole samples would put the grid back in the wrong place.
+
+Verified on a 2560-wide output with the count set to 256: **245 to 252 distinct
+column transitions**, against a theoretical maximum of 255. The few missing ones
+are neighbouring console pixels that happen to share a colour. Every block comes
+out exactly ten output pixels wide.
+
+### What it is not
+
+**This is not what an OSSC does, and it cannot be.** An OSSC samples the
+analogue waveform at the console's own dot clock, so it recovers the pixels
+before they are ever mixed together. Here they have already been resampled once
+and filtered by the card. What this recovers is **the grid, not the detail that
+grid used to carry.**
+
+Worth having, and worth not overselling.
+
+### Horizontal only
+
+Deliberately. Vertically the card already delivers one sample per real line —
+240 or 288 of them — so there is nothing to undo. The zoomed result shows it
+clearly: hard blocks across, untouched detail down.
+
+It also **replaces the filter setting** rather than combining with it. Resolving
+to the console's pixel *is* a nearest-neighbour decision; running a smoothing
+filter afterwards would restore exactly the boundary softness it just removed.
+
+Pairs with integer scaling, which is what makes every block the same width on
+screen as well as in the source.
+
 ## Integer scaling
 
 `AspectMode::Integer` in `src/config.h`. The picture is scaled by the largest
@@ -103,6 +171,63 @@ whole range, which is what a scale-independent sharpener should do.
 Sharpening is deliberately **not** applied to what the recorder, the screenshots
 or the virtual camera receive. It is a property of viewing at a particular size,
 not a property of the picture.
+
+## Scanlines and the mask
+
+Off by default, and meant to stay that way for anyone who wants the signal as
+clean as it arrived. They are here because 240p artwork was drawn for a display
+that had gaps between its lines and a coloured mask over its phosphors, and on a
+modern panel the absence of both is itself a distortion.
+
+Like sharpening, both are display-only — a recording takes the intermediate,
+which is upstream of this pass. Baking scanlines into a file at source
+resolution would put the gaps in the wrong places for whoever plays it back.
+
+### Scanlines follow the source, not the screen
+
+```hlsl
+float scale = gDstSize.y / max(gSrcSize.y, 1.0);
+float room  = saturate((scale - 2.0) * 1.0);
+if (room <= 0.0) return 1.0;
+
+float phase = frac(uv.y * gSrcSize.y);
+float beam  = 0.5 + 0.5 * cos(3.14159265 * (abs(phase - 0.5) * 2.0));
+float dark  = 1.0 - gScanlines * room * (1.0 - beam);
+return dark / (1.0 - gScanlines * room * 0.5);
+```
+
+Three decisions:
+
+**The grid is the source's.** The gaps belong to the signal, not to the monitor
+showing it.
+
+**Below twice the source height it switches off.** There is nowhere to put a
+gap: the line and the gap land inside the same output pixel and the result is
+moiré, not scanlines. It fades in across 2× to 3× rather than appearing
+abruptly.
+
+**The brightness is put back.** Scanlines darken by construction, so without
+compensation the control is mostly a brightness slider. Dividing by the profile's
+mean keeps it structural. Measured across scales:
+
+| Source → output | Gate | Mean | Range |
+|---|---|---|---|
+| 240p → 1440p (6×) | on | 1.000 | 0.46–1.54 |
+| 288p → 1440p (5×) | on | 1.000 | 0.46–1.54 |
+| 480p → 1440p (3×) | on | 1.000 | 0.46–1.53 |
+| 576p → 1440p (2.5×) | on | 1.000 | 0.79–1.21 |
+| 720p → 1440p (2×) | **off** | 1.000 | — |
+| 1080p → 1440p (1.3×) | **off** | 1.000 | — |
+
+### The mask
+
+`Mask()` tints output pixels in triads — aperture grille (vertical stripes, the
+way a Trinitron worked) or shadow mask (the triads step sideways every other
+line). Same brightness compensation.
+
+It needs real output resolution to read as a mask rather than as a colour cast:
+at 1080p over a 240p source each source line is four output pixels tall and a
+triad is three across, which is about the floor.
 
 ## Where the picture lands
 
