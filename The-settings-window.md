@@ -175,6 +175,36 @@ keeps running at better than thirty a second.
 `inFrameCallback_` guards against reentrancy, since the frame callback can itself
 pump messages.
 
+## Open: black patches on an interlaced source
+
+Reported against 1.7: with the settings in their own window, the preview
+occasionally flickers black in places. Only with the analogue, interlaced
+source.
+
+**Not yet reproduced here.** Two attempts, both defeated by the instrument
+rather than by the bug: screen capture runs at about twenty frames a second
+against a sixty frame preview, so a single dropped frame is caught roughly one
+time in three, and on moving content a per-pixel "darker than both neighbours"
+test flags every moving edge in the picture.
+
+Ruled out along the way, each by reading rather than by guessing:
+
+- **Scissor rectangles left behind by ImGui.** The renderer's rasteriser state
+  has `ScissorEnable = FALSE`, so a stale rectangle cannot clip the video.
+- **Undefined back-buffer content under `FLIP_DISCARD`.** `D3DContext::BeginFrame`
+  clears the whole surface every frame.
+- **Repeated `SetMaximumFrameLatency` calls.** `D3DContext::SetFrameLatency`
+  already returns early when the value has not changed.
+
+One genuine defect *was* found on the same trail and is fixed: with the settings
+window open, the message queue never goes quiet, so the second field of every
+interlaced frame was being dropped — see [Latency](Latency). Whether that was
+also the flicker is unknown; it is a different symptom, and claiming it as the
+cause without a reproduction would be guessing twice.
+
+The next step, when a live interlaced source is available, is to instrument
+`RenderFrame` rather than photograph the screen.
+
 ## What is left, and whose it is
 
 **Dragging the settings window across the preview still hitches slightly.** That

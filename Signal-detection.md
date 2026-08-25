@@ -99,9 +99,18 @@ Neither failure verdict is acted on the instant it appears.
 
 | Verdict | Patience | |
 |---|---|---|
-| Snow | 1.0 s | Far longer than any cut, far shorter than anyone's patience with a dead input |
+| Snow | 2.0 s | Far longer than any cut, far shorter than anyone's patience with a dead input |
 | Flat | 8.0 s | Being wrong here covers a game that was only fading out |
 | Flat, and the decoder reports no lock | 2.0 s | No reason to wait on a second opinion |
+
+Snow started at 1.0 s and was raised after the detector met real content. On a
+live racing demo, steady fast motion reads a change of **37** against a
+threshold of 48 — far less headroom than the synthetic estimate of 17 — and a
+fade-and-cut between scenes produced a burst of `Snow, Picture, Flat, Picture,
+Snow` inside 1.2 seconds. None of those held long enough to show the idle screen
+even at 1.0 s, but the margin was thinner than it should be, and widening the
+time costs nothing: an unterminated input does not stop being snow after two
+seconds.
 
 Simulated over a stream of measurements at ten a second:
 

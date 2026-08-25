@@ -118,7 +118,7 @@ draws when one of three things is true:
 
 ```cpp
 const bool wokeOnPicture = lastWait_ == WAIT_OBJECT_0 && lastWaitHadEvent_;
-const bool fieldDue      = lastWait_ == WAIT_TIMEOUT && secondFieldPending_;
+const bool fieldDue      = secondFieldPending_ && nowQpc >= secondFieldQpc_;
 if (wokeOnPicture || fieldDue || sinceRenderMs >= 200.0) {
   lastRenderQpc_ = nowQpc;
   RenderFrame();
@@ -132,6 +132,21 @@ if (wokeOnPicture || fieldDue || sinceRenderMs >= 200.0) {
   `FrameSink::lastArrivalQpc()`, not from when the first field was drawn:
   scheduling from the draw is how a second field ends up due after the *next*
   frame has already arrived.
+
+  This condition used to read `lastWait_ == WAIT_TIMEOUT && secondFieldPending_`,
+  and that was a bug with a very specific footprint.
+  `MsgWaitForMultipleObjectsEx` returns `WAIT_TIMEOUT` **only when nothing else
+  woke the loop**. Open the settings window and there is a steady stream of
+  messages, so the wait returns "input available" every time and the timeout
+  branch never runs. The next arriving picture then takes the `haveNewFrame`
+  branch, which resets `fieldIndex_` — so **every second field was silently
+  dropped for as long as the dialog was open**, and only on interlaced sources.
+
+  It is the same shape of mistake as the `WM_TIMER` that could not compete with
+  the drag loop's message flood (see
+  [The settings window](The-settings-window)): a schedule must not be
+  conditional on the message queue being quiet. Asking the clock instead is both
+  correct and cheaper.
 - **`sinceRenderMs >= 200`** — a floor, so level meters and toasts keep moving
   when there is no signal at all.
 

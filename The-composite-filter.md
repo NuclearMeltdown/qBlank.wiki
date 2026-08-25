@@ -4,6 +4,13 @@
 
 ![The Picture tab](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/settings-picture.png)
 
+![The same GameCube frame over composite, filter off and filter on](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/composite-before-after.png)
+
+*A PAL-60 GameCube over composite. Left, the filter off: dot crawl speckles the
+gold and roughens every edge of the chequered flag. Right, both halves on. The
+crop is not chosen by eye — it is where the measured difference between the two
+frames is largest.*
+
 A composite signal carries colour and brightness on one wire, and the two leak
 into each other. That crosstalk shows up as two different artefacts, and they
 need two different treatments because they live in two different places:
@@ -38,12 +45,67 @@ brightness, so a picture decoded from it has no fine colour detail in it to begi
 with. Averaging the colour sideways therefore costs nothing real, and it takes
 the shimmer with it.
 
+### The grey ring, and what it was not
+
+Reported symptom: with colour shimmer turned up, anything gold on a blue
+background — the stopwatch on Mario Kart's mode select — gained a grey fringe.
+
+The first diagnosis was wrong and is worth recording, because the wrong answer
+is the tempting one. The old code read:
+
 ```hlsl
-float3 soft = sum / n;                       // horizontal box average
-return soft + (Luma(rgb) - Luma(soft));      // brightness put back sharp
+float3 soft = sum / n;                       // box average in RGB
+return soft + (Luma(rgb) - Luma(soft));      // brightness put back
 ```
 
-Only the colour is softened; the original brightness is added back on top.
+That *looks* like it mishandles luma, and the obvious correction is "convert to
+YCbCr, average only Cb and Cr, recombine with the original Y". Checked against a
+real captured frame, the two agree to **0.000000 levels**: adding
+`Luma(rgb) − Luma(soft)` to all three channels is algebraically identical to
+averaging chroma and keeping the centre's luma. Luma of a chroma vector is zero
+by construction, so the scalar add lands exactly where the matrix round-trip
+would.
+
+The real cause is simpler and harder: **gold and blue are close to
+complementary, so the mean of their chroma genuinely is grey.** No unweighted
+average across that edge can return anything else. The fix had to change *which*
+neighbours are averaged, not what is averaged.
+
+### Weighted by colour distance
+
+```hlsl
+const float centreLuma = Luma(rgb);
+const float3 centreChroma = rgb - centreLuma;
+for (int dx = -gChromaSoft; dx <= gChromaSoft; ++dx) {
+  float3 s  = FetchRgbAt(int2(x + dx, row));
+  float3 sc = s - Luma(s);
+  float3 d  = sc - centreChroma;
+  float  w  = exp(-dot(d, d) * kChromaKeepEdge);
+  sum += sc * w;
+  n   += w;
+}
+return centreLuma + sum / max(n, 1e-4);
+```
+
+In a flat area every weight is near one and this is the box average it always
+was. Across a colour edge the far side falls away and the colour survives.
+
+Measured against the gold-on-blue edge from the capture above:
+
+| `kChromaKeepEdge` | Saturation lost at the edge | Smoothing inside a flat area |
+|---|---|---|
+| 0 (the old box average) | 0.42 | 2.05 |
+| 4 | 0.19 | 2.05 |
+| **8** (chosen) | 0.09 | 2.05 |
+| 20 | 0.05 | 2.05 |
+
+The second column not moving is the point: the weighting costs **nothing** on
+the half of the job that matters, because inside a flat area there is no colour
+distance to discount. Unfiltered, that same area measures 2.54.
+
+Eight rather than twenty because the returns past it are small and the risk is
+not — a gentle chroma gradient, a sky or a fade, is made of exactly the small
+differences a high weight would start discarding.
 
 The loop is **deliberately not unrolled**. Every `FetchRgbAt` expands into a
 pixel-format branch and a four-way choice of which frame to read, so seventeen
