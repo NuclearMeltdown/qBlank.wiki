@@ -6,6 +6,72 @@ The settings can be drawn over the picture or given a window of their own, which
 can then be moved to a second monitor or set beside the preview. The switch is
 under **Settings → Display**.
 
+**The separate window is the default as of 2.0.** It has a Direct3D device of
+its own, so it is fully decoupled from the preview — nothing it does can affect
+the preview's pacing, and the preview's size and position do not constrain it.
+The embedded panel stays, and not only for taste: a window capture in OBS cannot
+see a second window.
+
+## What the settings contain depends on the source
+
+Ten tabs of controls before a capture card has been chosen is not an offer, it
+is an obstacle. Until a device is selected there is nothing but the device
+picker, and the other nine tabs are not rendered at all. A **no device** entry in
+the dropdown makes that state reachable without editing the configuration by
+hand.
+
+Once a card is running, controls that cannot apply are **absent rather than
+disabled**. A greyed-out control still has to be read and dismissed.
+
+| | Shown when |
+|---|---|
+| Native pixel grid, composite filter | the source is analogue |
+| Scanlines and CRT mask | the source is 576 lines or fewer |
+| Deinterlacing | the source has fields |
+| HDR source curve, source peak | the source is not analogue |
+
+Two of those deliberately do **not** key on analogue versus digital, because the
+obvious rule is wrong in both directions:
+
+- **Scanlines are keyed on line count.** A RetroTINK or a MiSTer hangs off HDMI
+  at 480p, and its owner is precisely the person who wants scanlines. Above 576
+  lines the shader's own gate switches them off regardless, so nothing is lost
+  by hiding them there.
+- **Deinterlacing is keyed on whether there are fields.** 1080i and 480i exist
+  over HDMI. Hiding the field controls for every digital source would break the
+  people who need them most.
+
+The HDR tab is likewise split rather than hidden. The **source** half — which
+transfer curve arrives, how bright the source peaks — is meaningless for an
+analogue decoder and goes away. The **display** half stays, because it is not
+about the source at all: with the desktop in HDR mode an SDR picture still has
+to be written into the HDR container at a chosen white level, or it comes out
+too dim or too bright. That is as true of a SNES as of anything else.
+
+### Automatic looks at the picture, not just at the card
+
+`SetAnalogueSource` used to ask only whether the card exposes an analogue
+decoder. On a hybrid card that is the wrong question: both inputs sit on one
+board, the decoder is reported either way, and a console at 1080p60 over the
+digital input was being called analogue.
+
+The picture answers it. No standard in `kStandards` produces more than 576
+lines, so a taller source did not come out of the decoder no matter what the
+card can do.
+
+## The first run
+
+A welcome screen, not the settings. It is the same screen as "no signal" — icon,
+wordmark, one line underneath — but the line says which key opens the settings
+instead of reporting that something is missing. Nothing is missing the first
+time.
+
+From the second run onward the old behaviour returns and a missing device opens
+the settings directly, because by then it *is* a problem rather than a greeting.
+The state is read from whether a configuration file existed at startup:
+`Config::Load` returns the same false for "no file" and for "broken file", and
+the difference is that `error` is empty.
+
 The second window used to share one Direct3D device with the preview, and that
 sharing turned out to be the whole story behind a stutter which reached the
 desktop's own mouse cursor. It has a device of its own now.
