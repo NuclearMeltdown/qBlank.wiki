@@ -172,3 +172,39 @@ CapView does not expose — lives there.
 dismissed, so `DevicePropertyPages` runs it on a thread of its own
 (`DevicePropertyPages::Run`) with its own COM apartment. That is what keeps the
 picture running while the pages are open.
+
+## Reinitialise card
+
+Next to it, and a different thing from restarting the capture. A restart takes
+whatever settings are currently in the profile with it — and on this path those
+settings are the problem.
+
+**A video standard belongs to the analogue decoder, not to the card.** Moving
+between the analogue and the digital input leaves PAL D standing in the profile,
+where it means nothing over HDMI and pins the card to 720×576 at 50 Hz. The
+symptom is a card that seems stuck between decoder profiles after re-plugging.
+
+Three separate places had to change, because there were three ways in:
+
+**Changing the device forgets it.** On this card the analogue and the digital
+inputs are *separate devices*, so re-plugging is a device change. That path
+already cleared the format and the crossbar input — "format belongs to the old
+card" — and the video standard belongs to the old card for exactly the same
+reason. It was simply missing.
+
+**A declared-digital source never gets one.** `VideoCapture::Start` now checks
+`signalKind` before applying a standard. A card that does both still reports its
+analogue standards over a digital input; that report says nothing about what is
+on the socket, and someone who set the source to Digital meant it.
+
+**And the button, for everything else.** It releases the card, re-enumerates the
+device list — a re-plugged card can appear under a different path — sets the
+standard and the format back to automatic, and starts over.
+
+What it does *not* touch is the device and the crossbar input. Those are
+decisions somebody made; the standard and the format are things CapView measured
+or guessed, and measurements are what a reinitialise is entitled to discard.
+
+Verified on the running card: the standard drops to **Automatic**, the automatic
+search finds **PAL D** again on its own, the decoder relocks, and the picture
+never stops.
