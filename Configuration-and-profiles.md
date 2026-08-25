@@ -36,6 +36,50 @@ rebindable — see [Shortcuts](Shortcuts).
 A profile is everything that depends on *what is plugged in*. Switching profiles
 restarts the capture graph, because the device or the format may have changed.
 
+### Save current as …
+
+The usual way to make one, and the reason there is no plain "Duplicate" any
+more. Connecting a second console almost never means starting over: you change
+what is different and want to keep the result. An empty profile forces you to
+set up everything that was already right.
+
+It copies the active profile — which *is* the current state, since settings take
+effect immediately and are written there — and opens the name prompt with the
+keyboard focus already in the field. `SetKeyboardFocusHere()` fires only on the
+popup's first frame, or it would grab the input again every frame.
+
+### Settings that do not apply are not applied
+
+Hiding a control is not enough. Somebody who had the dot crawl filters and a
+native pixel grid set for a SNES, and then plugs in an HD console, would
+otherwise be looking at a picture they did not ask for with no control anywhere
+to change it — the control is gone precisely *because* it does not fit.
+
+`App::EffectiveImage()` returns the settings as they apply to the current
+source, and it is that copy which is drawn:
+
+| Neutralised | When |
+|---|---|
+| `chromaSoft`, `temporalDenoise`, `dotNotch`, `nativeWidth`, `lineDouble` | the source is not analogue |
+| `scanlines`, `mask` | the source is taller than 576 lines |
+| a hand-picked deinterlacer (forced to `deinterlaceAuto`) | the source has no fields |
+
+It neutralises the **copy**, never the profile. The stored values survive,
+because a profile describes a console and that console will come back.
+
+What it deliberately does *not* do is remember and restore across a source
+change. The next analogue source may be a different console wanting different
+values, so restoring would be a guess. That is what profiles are for.
+
+The same predicate, `App::SourceIsAnalogue()`, drives both what the settings
+show and what the renderer applies. Two answers to one question would mean
+something acting where nothing can be adjusted.
+
+Measured, with `nativeWidth` set to 256 against a 1080p source: with the signal
+type forced to Analogue the grid applies and a row shows **55 column
+transitions**; on Automatic, where 1080 lines cannot have come from an analogue
+decoder, the same row shows **240**. The setting is dropped, not merely hidden.
+
 What is **not** in a profile — `AppSettings` — is everything that depends on
 *you*: theme, accent colour, language, vsync, always-on-top, cursor hiding, sleep
 prevention, the toolbar, the overlay level, where the settings window sits, which
