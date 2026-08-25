@@ -70,7 +70,7 @@ CapView.exe       → CapView.exe.old      (MoveFileExW)
 CapView.exe.new   → CapView.exe          (MoveFileExW)
 ```
 
-`RemoveLeftovers()` deletes `.old` at the next start. Nothing has to be running
+`CleanUpPreviousBuild()` deletes `.old` at the next start. Nothing has to be running
 for that to work, and there is **no helper process to go missing** — which is how
 most self-updaters fail.
 
@@ -106,7 +106,7 @@ decision for whoever put it there.
 
 ### Restarting
 
-`RestartIntoNew()` starts the freshly installed build and asks the caller to
+`RestartIntoNewBuild()` starts the freshly installed build and asks the caller to
 quit. It returns false when nothing is waiting.
 
 ## What updates do not cover

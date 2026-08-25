@@ -12,7 +12,7 @@ else is a Windows SDK library.
 build.bat
 ```
 
-The result is `CapView.exe` in the repository root, around 1.6 MB, linked against
+The result is `CapView.exe` in the repository root, just under 2 MB, linked against
 the static CRT so it runs without redistributables.
 
 | Command | |

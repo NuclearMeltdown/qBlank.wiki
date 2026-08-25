@@ -46,7 +46,11 @@ buffer for each packed format:
 | YUY2, YVYU | 0 | 2 |
 | UYVY | 1 | 2 |
 | NV12, planar 4:2:0 | 0 | 1 |
-| RGB24 / RGB32 | 0 | 1 (all channels, whole frame) |
+| RGB24 | 1 | 3 |
+| RGB32 | 1 | 4 |
+
+For RGB there is no luma channel, so **green stands in for it**: it carries most
+of the brightness and it costs one read per pixel instead of three.
 
 **How it samples.** Every third frame (`kRangeSampleEvery = 3`), 8192 samples per
 frame (`kRangeSamplesPerFrame`), over 40 analysed frames

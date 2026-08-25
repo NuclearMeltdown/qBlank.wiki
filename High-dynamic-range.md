@@ -222,10 +222,11 @@ remember it describes the bytes, not the order they are written in.
 
 ### Screenshot formats
 
-**JPEG XR** costs nothing: Windows ships the encoder, the Photos app reads it,
-and screenshots stay the one part of CapView that never needs ffmpeg. It holds
-scRGB half floats, which is exactly what Windows itself writes for an HDR
-screenshot — and therefore what the Photos app opens as one.
+**JPEG XR** costs nothing: Windows ships the encoder and the Photos app reads
+it, so this is the HDR format that can be written on a machine where nobody has
+pressed the download button. It holds scRGB half floats, which is exactly what
+Windows itself writes for an HDR screenshot — and therefore what the Photos app
+opens as one.
 
 **AVIF** is read by every browser and by most things that are not Windows, but it
 goes through ffmpeg. Since ffmpeg is already there for recording, that is not a

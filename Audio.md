@@ -88,7 +88,7 @@ rate by a fraction of a per cent to hold its target fill, which is right for
 listening and wrong for a file that has to stay in sync over an hour — and it
 would bake the volume slider into the recording.
 
-`tapOverflows()` counts how often the tap ring overflowed, which is the recorder
+`tapOverruns()` counts how often the tap ring overflowed, which is the recorder
 falling behind.
 
 ## Latency settings
