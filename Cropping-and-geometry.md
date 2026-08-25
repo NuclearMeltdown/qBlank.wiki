@@ -14,8 +14,25 @@ Dragged on the picture itself. The four edges are stored per profile in source
 pixels, and the overlay converts between window coordinates and source
 coordinates through `videoRect()`.
 
-> **Known issue:** when a crop edge is dragged over the overlay's own Apply and
-> Cancel controls, those controls become too dark to read. Not yet fixed.
+### The dimming used to swallow the toolbar
+
+Dragging a crop edge over the overlay's own Apply and Cancel controls turned
+them too dark to read — precisely when you were reaching for them. Fixed in 1.9,
+and it was one word:
+
+```cpp
+ImDrawList* dl = ImGui::GetBackgroundDrawList();   // was GetForegroundDrawList
+```
+
+ImGui assembles its draw data as **background lists, then windows, then
+foreground lists**. Both extra lists sit over the video regardless — the picture
+does not come from ImGui at all, it is already in the back buffer before any of
+this is drawn — but only the background list sits *under* the toolbar, which is
+an ordinary window.
+
+On the foreground list, the four dimming rectangles were painted over the
+toolbar. The idle screen in `overlay.cpp` had the ordering right all along; the
+crop overlay simply asked for the wrong list.
 
 ## Automatic crop: the Detect button
 
