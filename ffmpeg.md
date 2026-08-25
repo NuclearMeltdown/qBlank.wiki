@@ -2,10 +2,15 @@
 
 `src/record/ffmpeg_locator.cpp`, `src/record/ffmpeg_download.cpp`
 
-Recording requires `ffmpeg.exe`. Nothing else does — screenshots go through
-Windows Imaging Component precisely so they still work on a fresh machine where
-nobody has pressed the download button yet. The one exception is AVIF HDR
-screenshots, which are the only screenshot format that needs it.
+Two things require `ffmpeg.exe`: **recording**, and **HDR screenshots in AVIF**,
+which go through libaom.
+
+Nothing else does. SDR screenshots go through Windows Imaging Component
+precisely so they still work on a fresh machine where nobody has pressed the
+download button yet, and so does the other HDR format — Windows ships the JPEG
+XR encoder — so an HDR still can be saved without ffmpeg by choosing that one
+instead. The preview, the composite filters, deinterlacing and the virtual
+camera never touch it.
 
 ffmpeg lives at the top of the Encoder tab rather than buried in it, so the
 option to install it is the first thing visible when it is missing. That
