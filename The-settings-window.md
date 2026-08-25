@@ -6,10 +6,14 @@ The settings can be drawn over the picture or given a window of their own, which
 can then be moved to a second monitor or set beside the preview. The switch is
 under **Settings → Display**.
 
-The second window shares one Direct3D device with the preview, and sharing a
-device turned out to be the whole story behind a stutter that reached the
-desktop's own mouse cursor. This page is mostly a post-mortem, because everything
-here was found by measurement and several of the intermediate fixes were wrong.
+The second window used to share one Direct3D device with the preview, and that
+sharing turned out to be the whole story behind a stutter which reached the
+desktop's own mouse cursor. It has a device of its own now.
+
+This page is mostly a post-mortem, because everything here was found by
+measurement and several of the intermediate fixes were wrong. The three balancing
+acts below are kept even though the last of them is superseded: they are how the
+shared device was identified as the cause in the first place.
 
 ## How the settings are arranged
 
