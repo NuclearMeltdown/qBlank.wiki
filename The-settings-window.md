@@ -101,6 +101,11 @@ the loop.
 
 This is the one that actually cost the milliseconds.
 
+> **Superseded.** The window now creates a Direct3D device of its own, which
+> removes this coupling rather than balancing it — see
+> [A device of its own](#a-device-of-its-own) below. The measurement is kept
+> because it is what pointed at the shared device in the first place.
+
 `SetMaximumFrameLatency(1)` is what makes the preview's latency as short as it
 is — and it applies to the **device**, not to a swap chain. With one frame of
 queue and two swap chains, each present waited for the other's frame to retire.
@@ -175,6 +180,39 @@ keeps running at better than thirty a second.
 `inFrameCallback_` guards against reentrancy, since the frame callback can itself
 pump messages.
 
+## A device of its own
+
+The three fixes above balanced a shared Direct3D device. They worked, and the
+window still did not feel free — so the sharing itself went.
+
+`SettingsHost::Create` now calls `D3D11CreateDevice` and keeps its own device
+and immediate context. Two things follow:
+
+- **The preview keeps a frame queue of one, permanently.** It no longer has to
+  be raised to three while the dialog is open, which was the single biggest
+  lever on its latency being given away for the dialog's sake.
+- **Nothing serialises.** Both windows used the same immediate context, so every
+  ImGui draw call for the dialog went through the exact context the preview
+  needed. Separate contexts, separate queues.
+
+Measured with the settings window open and overlapping the preview: frame age
+**0.5 to 1.6 ms**, against a preview that previously had to run at a queue of
+three to stay under a millisecond at all.
+
+### What it costs
+
+**A second font atlas.** A texture belongs to the device that made it, so the
+two contexts cannot share one. `LoadUiFont()` is called again inside the host's
+context — without it the window comes up in ImGui's built-in font and looks like
+a different program.
+
+**And it removes a trap.** The shared atlas had a sting: the DX11 backend keeps
+the atlas's texture id *inside the atlas*, so shutting down the second context
+called `SetTexID(0)` and released the texture the first one was still drawing
+with. Closing the settings window blanked the entire interface until restart.
+That was patched by rebuilding the texture on the way out; with two atlases
+there is nothing to patch.
+
 ## Open: black patches on an interlaced source
 
 Reported against 1.7: with the settings in their own window, the preview
@@ -230,15 +268,15 @@ Alt+Enter behaviour.
 
 ### The shared font atlas released the wrong texture
 
-Both windows share one `ImFontAtlas` — the glyphs are the same and one copy on
-the GPU is enough.
+Both windows used to share one `ImFontAtlas` — same glyphs, one copy on the GPU.
 
 But the DX11 backend stores the atlas's texture id **in the atlas**. Closing the
 second window released the texture the first one was still drawing with, and the
 whole interface went blank until restart.
 
-The atlas is still shared; the texture is rebuilt on the way out with
-`ImGui_ImplDX11_CreateDeviceObjects()`.
+That was patched by rebuilding the texture on the way out. It is moot now: with
+a device of its own the window needs an atlas of its own, and neither can reach
+into the other.
 
 ### The window jumped on every switch
 
