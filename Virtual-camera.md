@@ -192,16 +192,18 @@ picked by hand is a size that stays picked. Worth knowing per program:
   above bought — so a stale 1080p in that box no longer has a matching entry to
   keep it looking legitimate.
 
-  **Disabling the device and enabling it again is the whole fix**, and it works
-  in both directions: OBS reopens the camera and takes the current Device
-  Default size, 576i or 1080p or whatever is in front of the card now.
+  **Disabling the device and enabling it again is the whole fix**, in both
+  directions: OBS reopens the camera and takes the current Device Default size,
+  576i or 1080p or whatever is in front of the card now.
 
-  The one thing that survives it is the list of sizes under *Custom*, and it is
-  worth knowing exactly how far. Going **up** it follows: from a 576i console
-  the list stops at 576p, and swapping in a 1080p console extends it to 1080p.
-  Going **down** it does not: the 1080p-era sizes stay listed, unchanged, and
-  disabling the device does not clear them. Only restarting OBS does, and then
-  the list is correct again.
+  The list of sizes under *Custom* is a different thing and does not follow
+  reliably. A freshly started OBS gets it right — a 576i console lists
+  `720×576  640×360  640×480  320×240` and a 1080p console lists
+  `1920×1080  1280×720  960×540  854×480  640×360  640×480  320×240`, replacing
+  the previous list rather than adding to it. But within one session it may or
+  may not rebuild when the console changes, in either direction, disabling the
+  device or not. **Assume it needs OBS restarted**, and then do not rely on it
+  at all: this only ever reaches someone who picked a resolution by hand.
 
   Nothing on this side is cached — every `GetNumberOfCapabilities` and
   `GetStreamCaps` is rebuilt from the live control block, and
