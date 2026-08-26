@@ -65,12 +65,33 @@ A consumer that takes the first thing offered — OBS does — gets the picture
 untouched. There is no scaling step at all in that case: `ScalePlane` takes a
 `memcpy` fast path when source and destination are the same size.
 
-Then the ordinary sizes follow, for consumers that read the list instead of the
-ranges. Chromium does that, which means Discord and every browser do:
+A consumer that asked for something smaller gets an area average rather than
+two taps. Two taps read a pair of source pixels and skip whatever lies between
+them, and at a six-to-five shrink the sampling phase repeats as 0.1, 0.3, 0.5,
+0.7, 0.9 — every fifth pixel nearly a copy of one source pixel, the next a
+half-and-half blend. That alternation is what grains. `ShrinkPlane` covers the
+whole footprint of each destination pixel, weighted in 16.16 by how much of
+each source pixel it overlaps, so there is no phase to beat against. It costs
+about `(srcW + dstW) × (srcH + dstH)` samples against two taps' `4 × dstW ×
+dstH` — more, not less, and worth it. Enlarging still uses two taps: a
+footprint narrower than one source pixel averages nothing.
+
+It does not make a small picture out of a large one for free. At a six-to-five
+shrink the footprint is 1.2 source pixels wide, which cannot average away
+detail at the Nyquist limit and is not meant to — an alternating black and
+white column pattern comes out 43 to 213 instead of two taps' 25 to 230. What
+changes is that every destination pixel is now treated the same way.
+
+Then the ordinary sizes follow, for consumers that read the list instead of
+negotiating. Chromium does that, which means Discord and every browser do:
 
 ```
-1920×1080  1600×900  1280×720  960×540  854×480  640×480  640×360  320×240
+1920×1080  1280×720  960×540  854×480  640×480  640×360  320×240
 ```
+
+1600×900 was in that list and is not any more. Nothing has it on a wish list,
+and from a 1080p source it is a six-to-five shrink — the ratio at which a
+resampler is most visible. It was the one size below 1080p that grained.
 
 Nothing larger than the source is offered, and there is no exception. 720p used
 to be in the list even from a 576i source, on the reasoning that a consumer with
@@ -157,8 +178,10 @@ and changes nothing on the consumer's side. It goes on asking for what it
 negotiated, and the filter goes on fitting the new picture into it, pillarboxed.
 The camera is not stuck; the connection is.
 
-Reopening the camera in the consumer is the whole fix. Worth knowing per
-program:
+Reopening the camera in the consumer is the whole fix, and the way to never
+need it is to let the consumer choose: **leave the resolution on automatic in
+whatever program reads the camera, and do not pick a size by hand.** A size
+picked by hand is a size that stays picked. Worth knowing per program:
 
 - **OBS** — a Video Capture Device has **Resolution/FPS Type**. On *Custom* it
   asks for the resolution written in the box and will keep asking for it
@@ -167,7 +190,14 @@ program:
   console; leave it on Custom and it never will. What Custom *offers* is now
   only what the camera actually has — that is what narrowing the capabilities
   above bought — so a stale 1080p in that box no longer has a matching entry to
-  keep it looking legitimate.
+  keep it looking legitimate. What OBS *shows* in that box is its own cache,
+  filled when the box was last opened: swap down from 1080p to 576i and the
+  1080p-era sizes stay listed until OBS is restarted. Disabling and re-enabling
+  the device does not clear it. Nothing on this side is cached — every
+  `GetNumberOfCapabilities` and `GetStreamCaps` is rebuilt from the live
+  control block, and `MediaTypeEnumerator::Reset` re-derives rather than
+  rewinds — which is why the list is right again the moment OBS starts fresh.
+  On Device Default the cache never matters.
 - **Discord** — settles a format when the camera goes live and holds it for that
   call. Turning the camera off and on again in Discord renegotiates. Observed in
   the consumer table asking for 1280×720 at **60**, not the 30 assumed here
