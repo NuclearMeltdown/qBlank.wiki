@@ -190,14 +190,24 @@ picked by hand is a size that stays picked. Worth knowing per program:
   console; leave it on Custom and it never will. What Custom *offers* is now
   only what the camera actually has — that is what narrowing the capabilities
   above bought — so a stale 1080p in that box no longer has a matching entry to
-  keep it looking legitimate. What OBS *shows* in that box is its own cache,
-  filled when the box was last opened: swap down from 1080p to 576i and the
-  1080p-era sizes stay listed until OBS is restarted. Disabling and re-enabling
-  the device does not clear it. Nothing on this side is cached — every
-  `GetNumberOfCapabilities` and `GetStreamCaps` is rebuilt from the live
-  control block, and `MediaTypeEnumerator::Reset` re-derives rather than
-  rewinds — which is why the list is right again the moment OBS starts fresh.
-  On Device Default the cache never matters.
+  keep it looking legitimate.
+
+  **Disabling the device and enabling it again is the whole fix**, and it works
+  in both directions: OBS reopens the camera and takes the current Device
+  Default size, 576i or 1080p or whatever is in front of the card now.
+
+  The one thing that survives it is the list of sizes under *Custom*, and it is
+  worth knowing exactly how far. Going **up** it follows: from a 576i console
+  the list stops at 576p, and swapping in a 1080p console extends it to 1080p.
+  Going **down** it does not: the 1080p-era sizes stay listed, unchanged, and
+  disabling the device does not clear them. Only restarting OBS does, and then
+  the list is correct again.
+
+  Nothing on this side is cached — every `GetNumberOfCapabilities` and
+  `GetStreamCaps` is rebuilt from the live control block, and
+  `MediaTypeEnumerator::Reset` re-derives rather than rewinds, which is why a
+  fresh OBS is right. On Device Default none of it matters, because that list
+  is never consulted.
 - **Discord** — settles a format when the camera goes live and holds it for that
   call. Turning the camera off and on again in Discord renegotiates. Observed in
   the consumer table asking for 1280×720 at **60**, not the 30 assumed here
