@@ -5,7 +5,10 @@
 
 The picture can be offered to other programs as a webcam — OBS, Discord, a
 browser — under the name **CapView Virtual Camera**. Switched on in
-**Settings → Recording**, and it exists only while CapView is running.
+**Settings → Recording**. The filter is registered machine-wide, so the camera
+stays in every device list from the moment it is installed, whether CapView is
+running or not; while nothing is feeding it, it shows [the idle
+picture](#the-idle-picture).
 
 In 3.0 it delivers the source **1:1**: the source's own resolution at the
 source's own frame rate. Consumers that cannot take that get what they ask for
@@ -107,6 +110,41 @@ Measured with `capview_vcam_test` (below), against a source at 1920×1080 / 59.9
 Three of those running at once, each at its own size and its own rate, is the
 normal case rather than a stress test — there is one filter instance per
 consumer and they share nothing but the pictures.
+
+### A format is settled once, when the camera is opened
+
+This is the part that surprises people, and it is DirectShow's rule rather than
+CapView's. A consumer connects, the two agree a media type, and the allocator
+commits buffers of exactly that size. From then on the shape is fixed for as
+long as that connection lives. There is no way to grow it underneath a running
+graph: the buffers the consumer already holds are the size they were agreed at,
+and a larger picture would not fit in them.
+
+So swapping a 1080p console for a 576i one does everything on CapView's side
+immediately — a new frame section, a new generation, the new shape published —
+and changes nothing on the consumer's side. It goes on asking for what it
+negotiated, and the filter goes on fitting the new picture into it, pillarboxed.
+The camera is not stuck; the connection is.
+
+Reopening the camera in the consumer is the whole fix. Worth knowing per
+program:
+
+- **OBS** — a Video Capture Device has **Resolution/FPS Type**. On *Custom* it
+  asks for the resolution written in the box and will keep asking for it
+  forever. On **Device Default** it takes the first thing the camera offers,
+  which is the source's own shape. Set it to Device Default and it follows the
+  console; leave it on Custom and it never will.
+- **Discord** — settles a format when the camera goes live and holds it for that
+  call. Turning the camera off and on again in Discord renegotiates. Observed in
+  the consumer table asking for 1280×720 at **60**, not the 30 assumed here
+  before anyone had watched it.
+- **Browsers** — take whatever the page's `getUserMedia` constraints ask for,
+  per `getUserMedia` call.
+
+Nothing here can be fixed from CapView's side, which is worth stating plainly
+because the symptom looks exactly like a bug in the camera: CapView's own window
+shows the new console correctly while OBS shows it letterboxed into the old
+size.
 
 ## Installation
 
@@ -362,6 +400,51 @@ console in a 16:9 camera is pillarboxed rather than stretched, and the cost is
 paid by the program that asked for the odd shape, not by everything else reading
 the same camera.
 
+## The idle picture
+
+`src/vcam/vcam_idle.cpp`
+
+The camera is in every device list from the moment it is installed, and a camera
+that is always listed and shows black when idle is indistinguishable from a
+broken one. So when nothing is feeding it, it draws the CapView mark over a dark
+ground with **CapView is not running** underneath, and a smaller line saying to
+start CapView and turn the camera on.
+
+The second line covers the other case honestly: CapView running with the camera
+switched off looks identical from here. The two cannot be told apart — a
+consumer that mapped the control section keeps that mapping alive after CapView
+exits, so the section still being there proves nothing about the process.
+
+What separates black from the idle picture is `producerAlive`. A read that fails
+while the producer is alive is a torn slot or the moment before the first frame:
+that lasts a frame or two and gets black, because a sentence flashing up between
+two pictures would be worse than nothing. A read that fails with no producer is
+not going to succeed, and gets the explanation.
+
+Drawn with GDI, in the consumer's process like everything else here:
+
+- **GDI rather than a baked bitmap font**, because the size is not known until
+  the consumer has negotiated one. A font baked at one size looks like a font
+  baked at one size at every other. `ANTIALIASED_QUALITY` and never ClearType —
+  subpixel fringes become red and blue edges on the letters once they have been
+  through a 4:2:0 chroma pass.
+- **The mark is a resource in the DLL**, palette-and-run-length packed by
+  `tools/make_vcam_icon.py`: 213 colours in 1729 runs, 7.8 KiB instead of the
+  256 KiB the raw 256×256 image costs. It is paid for twice — once in the DLL,
+  once again in `CapView.exe`, which carries the DLL — which is why it is packed
+  at all. The decoder is twenty lines and the generator round-trips its own
+  output before writing it.
+- **Drawn once per shape and kept.** Laying out text thirty times a second to
+  say the same thing would be thirty times too many.
+- **Both layouts.** NV12 and P010, BT.709 limited range, converted from the
+  BGRA canvas. P010 is only reachable by a consumer that negotiated it against
+  an HDR source and then lost the producer, since an idle camera offers NV12
+  only — but that path exists, so it is tested.
+
+Below about a hundred lines there is no room for a sentence and the subtitle is
+dropped; below that the mark is drawn alone. The pin does advertise down to
+32×32, and a frame of one flat colour says nothing at all.
+
 ## HDR
 
 Off by default, and deliberately so: something that takes the ten bits without
@@ -430,6 +513,10 @@ test pattern. CapView's own log agreed from the other side — `Leser da`,
 ## Known behaviour
 
 - **Not visible to packaged apps.** See the trade at the top.
+- **A consumer keeps the size it opened with.** Changing console mid-session
+  does not change what OBS or Discord are asking for. See [A format is settled
+  once](#a-format-is-settled-once-when-the-camera-is-opened) — in OBS the
+  setting is **Resolution/FPS Type: Device Default**.
 - **Slightly choppy in Discord** under 2.x. Whether the DirectShow path changes
   that is untested — it was Discord's own handling of virtual cameras rather
   than CapView's pacing, and the same source was smooth in OBS on the same
