@@ -107,5 +107,6 @@ F1 cycles `StatsDetail`, which has three levels:
 | `Normal` | Those, plus capture format, colour handling and audio buffer |
 | `Full` | Everything, including device names and dropped frame counts |
 
-`Normal` is where a wrong colour range verdict becomes visible, and `Full` is
-where the virtual camera's counters from the shared section are reported.
+`Normal` is where a wrong colour range verdict becomes visible. The virtual
+camera reports itself elsewhere: **Settings > Recording** lists every program
+reading it, with the format each one negotiated.

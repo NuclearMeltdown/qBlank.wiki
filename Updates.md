@@ -111,10 +111,10 @@ quit. It returns false when nothing is waiting.
 
 ## What updates do not cover
 
-The **virtual camera's media source** is installed separately and is not replaced
+The **virtual camera's filter** is installed separately and is not replaced
 by an update — Windows keeps the DLL locked while a camera is in use, and the
 registration is machine-wide.
 
 That is why the shared memory carries a version number both halves check: after
-an update the executable and the installed media source genuinely can be from
+an update the executable and the installed filter genuinely can be from
 different builds. See [Virtual camera](Virtual-camera).

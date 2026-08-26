@@ -32,7 +32,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 | [ffmpeg](ffmpeg) | Locating it, downloading it, and probing what the hardware can do |
 | [Audio](Audio) | WASAPI passthrough, drift correction, the microphone, track layout |
 | [Screenshots](Screenshots) | PNG, JPEG, JPEG XR and AVIF, why WIC rather than ffmpeg, and the two grab points |
-| [Virtual camera](Virtual-camera) | The Media Foundation source, the shared section, and the DLL name problem |
+| [Virtual camera](Virtual-camera) | The DirectShow filter, the source 1:1, the shared memory, and the DLL name problem |
 
 ## The program itself
 

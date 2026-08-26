@@ -34,7 +34,7 @@ Three targets:
 | Target | |
 |---|---|
 | **`CapView`** | the program itself, `WIN32` subsystem |
-| **`capview_vcam`** | the virtual camera's media source DLL |
+| **`capview_vcam`** | the virtual camera's DirectShow filter DLL |
 | **`capview_probe`** | a console tool that prints the devices, formats and inputs CapView sees |
 
 `capview_probe` is a diagnostic and is not shipped. It is the fastest way to find
@@ -77,7 +77,7 @@ C++17. `/utf-8` is not optional — the source carries German strings directly, 
 without it MSVC reads them in the system code page.
 
 **`asInvoker`** in the manifest is deliberate. CapView never needs elevation. The
-one operation that does — registering the virtual camera's media source — spawns
+one operation that does — registering the virtual camera's filter — spawns
 `regsvr32` through `ShellExecuteEx` with the `runas` verb rather than elevating
 the whole program.
 

@@ -1,75 +1,194 @@
 # Virtual camera
 
-`src/vcam/` — `vcam_shared.h`, `virtual_camera.cpp`, `vcam_source.cpp`,
+`src/vcam/` — `vcam_shared.h`, `virtual_camera.cpp`, `vcam_filter.cpp`,
 `vcam_dll.cpp`, `capview_vcam.def`
 
-The picture can be offered to other programs as a webcam — Discord, OBS, Teams, a
-browser — under the name *CapView*. Switched on in **Settings → Recording**, and
-it exists only while CapView is running.
+The picture can be offered to other programs as a webcam — OBS, Discord, a
+browser — under the name **CapView Virtual Camera**. Switched on in
+**Settings → Recording**, and it exists only while CapView is running.
 
-## Why Media Foundation and not DirectShow
+In 3.0 it delivers the source **1:1**: the source's own resolution at the
+source's own frame rate. Consumers that cannot take that get what they ask for
+instead, scaled inside their own process.
 
-Because it reaches strictly more programs. Measured on one machine with several
-virtual cameras installed:
+## Why DirectShow, having argued for Media Foundation
 
-| | DirectShow | Media Foundation |
+This page used to make the opposite case, and the case was not wrong. Media
+Foundation genuinely is the superset: a camera registered through
+`MFCreateVirtualCamera` appears in **both** backends, because Windows bridges
+frame-server cameras into DirectShow enumeration and not the other way about. A
+DirectShow camera cannot reach the Windows Camera app, the camera list in
+Settings, packaged apps, Windows Hello, or the current Teams.
+
+What the argument left out is what it cost, which only became clear once the
+thing was finished and in daily use:
+
+| | Media Foundation (2.x) | DirectShow (3.0) |
 |---|---|---|
-| OBS Virtual Camera | yes | **no** |
-| Camera (NVIDIA Broadcast) | yes | **no** |
-| CapView | yes | yes |
-| real cameras (webcam, capture card) | yes | yes |
+| Where the camera code runs | Frame Server service, session 0 | inside the consuming program |
+| Shared objects | `Global\`, needs `SeCreateGlobalPrivilege` | `Local\`, needs nothing |
+| Formats offered | 1080p, 720p, 480p — all at 30 | the source's own, plus a continuous range |
+| Updating the DLL | stop a system service | replace a file |
+| Windows version | 11 (build 22000) and later | anything CapView runs on |
+| Reaches packaged apps | yes | no |
 
-A DirectShow virtual camera is genuinely absent from Media Foundation, while one
-registered through `MFCreateVirtualCamera` appears in **both** — Windows bridges
-frame-server cameras into DirectShow enumeration, and not the other way about.
+The fixed list is the one that mattered. A 576i50 SNES came out of the 2.x
+camera upscaled to 1080p and stuttering at 30, and there was nowhere in that
+design to put the real answer, because a Media Foundation source has to declare
+a finite list of media types up front. DirectShow does not: `IAMStreamConfig`
+advertises **ranges**, and a consumer states what it wants rather than picking
+from a menu.
 
-That does not mean a DirectShow camera reaches nothing modern. Chromium
-enumerates both backends, so Discord, Chrome and Edge see OBS's camera perfectly
-well. What a DirectShow camera cannot reach is anything that goes only through
-the frame server: the Windows Camera app, the camera list in Settings, packaged
-apps, Windows Hello, and the current Teams.
+Running in the consumer's process is the second thing. The camera is the same
+user in the same session as the program reading it now, so `Global\` goes away
+along with the privilege it needed, the frame server goes away along with the
+service restarts, and Windows 11 stops being a requirement.
 
-Media Foundation is the superset, which is the whole of the argument.
+The price is app containers. `Local\` names are invisible inside one, so Store
+apps do not see the camera. That is a deliberate trade: nothing anyone wants to
+feed a capture card into is a Store app, and the alternative was asking every
+user for administrator rights on every start.
 
-**The cost is Windows 11** (build 22000), where `MFCreateVirtualCamera` first
-appeared. There is no equivalent before it, and Windows 10 is not supported.
+## The source, 1:1
+
+`Pin::BuildTypeList()` puts the source's own shape first:
+
+```cpp
+if (srcPixel == kPixelP010) add(kPixelP010, srcW, srcH);
+add(kPixelNv12, srcW, srcH);
+```
+
+A consumer that takes the first thing offered — OBS does — gets the picture
+untouched. There is no scaling step at all in that case: `ScalePlane` takes a
+`memcpy` fast path when source and destination are the same size.
+
+Then the ordinary sizes follow, for consumers that read the list instead of the
+ranges. Chromium does that, which means Discord and every browser do:
+
+```
+1920×1080  1600×900  1280×720  960×540  854×480  640×480  640×360  320×240
+```
+
+Nothing larger than the source is offered, with one exception: 720p is always in
+the list even from a 576i source, because a consumer with a fixed wish list
+needs its wish to be present at all.
+
+### The ranges
+
+`GetStreamCaps` fills a `VIDEO_STREAM_CONFIG_CAPS` alongside each type:
+
+```cpp
+c->MinOutputSize      = { 32, 32 };
+c->MaxOutputSize      = { max(srcW, 1920), max(srcH, 1080) };
+c->OutputGranularityX = 2;                 // chroma is half resolution
+c->OutputGranularityY = 2;
+c->MinFrameInterval   = srcInterval;       // fastest: the source's own rate
+c->MaxFrameInterval   = kSlowestInterval;
+```
+
+No ceiling of its own — the maximum follows the source. Put 8K at 120 in front
+of it and 8K at 120 is what it advertises. The floor of 1920×1080 exists only so
+a consumer asking for something ordinary is not refused by a 240p source.
+
+`MinFrameInterval` is the source's interval rather than something invented: the
+camera will divide a rate down but never make frames up.
+
+### What a consumer actually gets
+
+Measured with `capview_vcam_test` (below), against a source at 1920×1080 / 59.94:
+
+| Asked for | Delivered | Samples in 5 s |
+|---|---|---|
+| nothing (first offer) | 1920×1080 @ 59.94 | 301 — 59.94 fps |
+| 1280×720 @ 30 | 1280×720 @ 30 | 151 — 30.00 fps |
+| 854×480 @ 24 | 854×480 @ 24 | 97 — 24.00 fps |
+| 640×480 @ 15 | 640×480 @ 15, pillarboxed | 61 — 15.00 fps |
+
+Three of those running at once, each at its own size and its own rate, is the
+normal case rather than a stress test — there is one filter instance per
+consumer and they share nothing but the pictures.
 
 ## Installation
 
-A separate, one-time step with a UAC prompt, with an uninstall button next to it.
+A one-time step with a UAC prompt, with an uninstall button next to it. Using
+the camera afterwards needs no rights at all.
 
-The reason is structural rather than fussy: Windows loads the camera's media
-source into the **Frame Server service**, not into CapView, so it has to be
-registered machine-wide. A per-user registration would not be visible to the
-account that has to load it.
-
-Using the camera afterwards needs no rights at all.
-
-`VirtualCamera::InstallSource()`:
+The reason is narrower than it was: a DirectShow filter is found through
+`HKEY_CLASSES_ROOT\CLSID` and the filter mapper, both of which are machine-wide.
+Nothing has to run as a service any more.
 
 ```cpp
-if (!WriteMediaSource(error)) return false;
+if (!WriteFilterDll(error)) return false;
 if (!RunRegsvr(false, error)) return false;
 CleanUpOldSources();
-return true;
 ```
 
 `RunRegsvr()` runs `regsvr32` through `ShellExecuteEx` with the `runas` verb,
 which is what raises the prompt. `UninstallSource()` is the same call with `/u`.
 
+`DllRegisterServer` writes the class, its `InprocServer32`, and an
+`IFilterMapper2::RegisterFilter` entry under `CLSID_VideoInputDeviceCategory`.
+The merit is **`MERIT_DO_NOT_USE`**, which is what every virtual camera uses: it
+keeps the entry in the device list where a user can choose it, while stopping
+the graph builder from wiring it into unrelated graphs on its own initiative.
+
+### A per-user install would work, and is not what 3.0 does
+
+The UAC prompt is avoidable. COM resolves a class through `HKEY_CLASSES_ROOT`,
+which is a merged view: `HKEY_CURRENT_USER\Software\Classes` shadows
+`HKEY_LOCAL_MACHINE\Software\Classes`. Writing the class, its `InprocServer32`
+and an `Instance` entry under the video-input category into the per-user hive
+needs no rights at all, and it was tried:
+
+```
+[4] CapView Virtual Camera
+    DevicePath : @device:sw:{860BB310-...}\{A326E6EC-...}
+    Gemeldete Capability-Entraege: 6
+```
+
+That is `capview_probe` going through the ordinary system device enumerator, so
+the camera really does appear and really does answer `GetStreamCaps` with no
+administrator anywhere in the picture. There is no `FilterData` blob in that
+registration — `IFilterMapper2::RegisterFilter` was not involved — and with
+`MERIT_DO_NOT_USE` nothing should want to read one.
+
+3.0 ships the machine-wide install anyway. What has been shown is that the
+filter enumerates; what has not been shown is that OBS, Discord and the
+browsers are happy with a registration that carries no `FilterData`, and a
+camera that quietly fails to appear for everyone is not a thing to find out
+after release. It is written down here as the first candidate for 3.1.
+
+One piece of it did ship, because it is a correctness fix rather than a change
+of behaviour: `RegisteredPath()` now reads the per-user hive before the
+machine-wide one, in the order COM itself uses. If the two ever disagree, the
+per-user entry names the DLL that would really be loaded, and CapView reporting
+the other one would send someone hunting for an evening.
+
+### The 2.x registration is removed automatically
+
+CapView 3.0 uses a **different CLSID** from the Media Foundation source, so
+installing it does not touch the old registration and the old camera would
+otherwise go on appearing in device lists, pointing at a DLL that no longer
+exists. `RemoveLegacyRegistration()` runs from both `DllRegisterServer` and
+`DllUnregisterServer` and deletes the 2.x class along with its entry under
+`Windows Media Foundation\Platform\VirtualCameras`.
+
+**Anyone upgrading from 2.x has to install the camera again.** There is no way
+around it: the old filter and the new one are different COM classes.
+
 ## The DLL is inside the executable
 
-The media source has to be a separate DLL because Windows loads it into a
-service. It is **not** a separate download: it travels inside `CapView.exe` as an
-`RT_RCDATA` resource (`kMediaSourceResourceId = 101`) and is written out when the
-camera is installed.
+The filter has to be a separate DLL because DirectShow loads it into the
+consuming program. It is **not** a separate download: it travels inside
+`CapView.exe` as an `RT_RCDATA` resource (`kFilterResourceId = 101`) and is
+written out when the camera is installed.
 
-A release is one file, and the executable can only ever install a source that
+A release is one file, and the executable can only ever install a filter that
 matches itself.
 
 `capview_vcam.def` exists because `STDAPI` carries no `dllexport` — without the
-module definition file the DLL exported nothing at all and `regsvr32` had nothing
-to call.
+module definition file the DLL exported nothing at all and `regsvr32` had
+nothing to call.
 
 ## The DLL name carries a hash of its own contents
 
@@ -79,16 +198,13 @@ for (DWORD i = 0; i < size; ++i) hash = (hash ^ data[i]) * 1099511628211ull;
 swprintf(buffer, 64, L"capview_vcam_%016llx.dll", hash);
 ```
 
-This is not tidiness. It is the whole mechanism, and it took a long time to
-arrive at.
+This is not tidiness, and it took a long time to arrive at.
 
 **Windows identifies a loaded module inside a process by its file name, not by
-its path.** The frame server is a service that stays running with the source
-mapped, and a later `LoadLibrary` of a *different file with the same name* hands
-back the module already loaded rather than reading the new one.
-
-Renaming the old file out of the way does not help either — measured: a loaded
-module keeps its pages, not its directory entry.
+its path.** A later `LoadLibrary` of a *different file with the same name* hands
+back the module already loaded rather than reading the new one. Renaming the old
+file out of the way does not help either — measured: a loaded module keeps its
+pages, not its directory entry.
 
 Between them those two facts made this look unfixable from the outside.
 Installing appeared to work, `regsvr32` reported success, and the old code kept
@@ -96,178 +212,225 @@ answering. Every symptom pointed at the new DLL being broken; nothing pointed at
 it never being read.
 
 A name that changes with the contents cannot be confused with anything, and an
-install becomes idempotent: the file for this build either is already there or is
-not.
+install becomes idempotent: the file for this build either is already there or
+is not.
 
-Three supporting pieces:
+Under DirectShow this matters *less* than it did — there is no long-lived
+service holding the file, so a program that closes releases it — but a consumer
+that stays open for days is ordinary, and the mechanism costs nothing.
 
-- **`WriteMediaSource()`** still has to deal with a file in use. Windows loads
-  the DLL into the frame server *and* into CapView itself the moment the camera
-  is created — measured, both hold it, and closing CapView does not release it.
-  It cannot be overwritten; it can be renamed. So the old one is moved aside, the
-  new one takes its name, and the leftover goes at some later start.
-- **`DllRegisterServer` stops the frame server** (`StopFrameServer()` in
-  `vcam_dll.cpp`) — `ControlService(SERVICE_CONTROL_STOP)` and then up to four
-  seconds of polling. `regsvr32` already runs elevated at that point, so it is
-  the one place where stopping a service costs nothing extra. Whatever the
-  service had mapped is gone afterwards.
-- **`CleanUpOldSources()`** sweeps every file matching the name pattern except
-  the one this build uses. Anything still mapped simply refuses to delete and
-  gets another chance at a later start.
+`CleanUpOldSources()` sweeps every file matching the pattern except the one this
+build uses. Anything still mapped refuses to delete and gets another chance at a
+later start. **`RegisteredPath()`** reads back what the registration actually
+points at, so "installed" means the file is there rather than merely that a key
+exists.
 
-**`RegisteredPath()`** reads back what the registration actually points at, so
-"installed" means the file is there rather than merely that a key exists. A build
-that was moved leaves exactly that trap behind.
+## The shared memory
 
-## The shared section
+Three kinds of object, all under `Local\`:
 
-`kSectionName = L"Global\\CapViewVirtualCameraFrames"`
-
-The two halves do not run in the same place. CapView runs as the logged-in user;
-the media source is loaded by the Frame Server, which is a service in session 0.
-So the pictures travel through a named section in the **global** object namespace.
-
-**The media source creates it and CapView opens it.** Creating anything under
-`Global\` needs `SeCreateGlobalPrivilege`, which an ordinary user account does not
-have and a service does.
-
-That ordering is not a workaround. The section is only wanted while something is
-actually consuming the camera, and that is exactly when the media source exists —
-so CapView does no work at all until somebody opens it.
-
-### Layout
-
-```cpp
-struct SharedState {
-  uint32_t magic;        // 'CVVC'
-  uint32_t version;      // kVersion = 3
-  uint32_t stateBytes;   // sizeof(SharedState) as the creator understood it
-
-  volatile uint32_t wantWidth, wantHeight, wantFps, wantPixel;  // source → CapView
-  volatile uint32_t consumers;
-  volatile uint32_t writeIndex, producerAlive;                  // CapView → source
-  volatile uint32_t sourceStarted, samplesServed, framesTaken;  // counters
-  SlotHeader slots[3];
-};
+```
+Local\CapViewVCamControl        one control block
+Local\CapViewVCamFrames-<gen>   the pictures, named by generation
+Local\CapViewVCamWake-<0..7>    one auto-reset event per consumer slot
 ```
 
-`kSlotDataOffset = 4096`, then three slots of `1920 × 1080 × 3` bytes each —
-enough for P010 as well as NV12.
+**CapView creates all of them.** Under Media Foundation it was the other way
+about, because only the service could create under `Global\`; now both halves
+are the same user and the producer can own its own objects.
+
+### Why the frames are in a section of their own, named by generation
+
+Because their size follows the source, and the source changes. A mapped section
+cannot grow in place. So a format change makes a **new** section, and the
+control block's `frameGeneration` names the current one; consumers notice the
+number moved and remap. Releasing the old handle is safe while a consumer is
+still reading from it, because that consumer holds a handle of its own.
+
+The alternative is sizing one section for the largest picture the camera will
+ever carry, and at 8K that is three hundred megabytes reserved to show a SNES.
+
+Generations never start at zero. A fresh control block seeds from
+`GetTickCount() | 1u`, so a consumer that survived a CapView which did not clean
+up is never handed a generation it already has mapped.
 
 ### The seqlock
 
 ```cpp
 struct alignas(64) SlotHeader {
   volatile uint32_t sequence;   // odd while being written, even when whole
-  uint32_t width, height, bytes, pixel;
+  uint32_t width, height, strideY, pixel;
+  uint32_t frameIndex;          // running count: new picture or repeat
   int64_t timestamp100ns;
 };
 ```
 
 A reader that sees the same **even** value before and after copying knows the
-copy is not torn. Neither side ever waits for the other, and there is no shared
-lock to leak across a session boundary.
+copy is not torn. Neither side ever waits for the other. Three slots is enough
+that a reader normally never collides with the writer: one being written, one
+being read, one spare.
 
-Three slots is enough that a reader never waits on the writer: one being written,
-one being read, one spare — the same shape as the capture sink.
+**Normally.** A torn read used to mean giving up until the next frame, and at
+large sizes the copy is long enough that contention stops being rare — measured
+at 8K, that turned into a black picture that never recovered: **0 fresh frames
+out of 94 served**. `ReadInto` now retries up to three times, which is enough
+because the writer has moved to a different slot by then. The same test after
+the change: **239 fresh out of 269**.
 
-`kFrameEventName` is raised when a picture is published so the media source can
-wait instead of spinning. It is **not required for correctness**: a reader that
-misses it simply serves the previous picture.
+### One wake event per consumer, not one shared
 
-### Version checking
+A single shared event cannot wake several readers exactly once — whoever waited
+first eats it. So there is one auto-reset event per consumer slot, and the
+producer signals the ones whose slots are in use.
 
-`kVersion` is raised whenever anything in the header changes shape, and both
-halves check it.
+Missing a wake is not a correctness problem: the delivery thread wakes on a
+timer regardless, and a reader that misses a signal simply serves the picture it
+already has. The event only saves it from spinning.
 
-This matters because the executable and the media source are installed
-separately — the update check replaces only the executable, and Windows keeps the
-DLL locked while a camera is in use — so the two genuinely can end up from
-different builds. Left undetected that produces a black picture and no
-explanation, which is the worst kind of failure. Detected, it is one sentence
-telling the user to install the camera again.
-
-### The counters
-
-`sourceStarted`, `samplesServed` and `framesTaken` exist so the half that runs
-inside a service can say what it is doing without needing somewhere to write a
-log. CapView reads them out and the statistics overlay shows them. They are what
-diagnosed the pacing bug below.
-
-## The media source
-
-`vcam_source.cpp`. Implements `IMFMediaSourceEx`, `IMFMediaStream2`, `IKsControl`
-— and `IMFActivate`.
-
-**`IMFActivate` is documented as optional and is not.** Without it,
-`MFCreateVirtualCamera` returns `E_NOINTERFACE` and says nothing more. All thirty
-`IMFAttributes` methods have to be implemented along with it.
-
-`IKsControl` returns `HRESULT`, not `NTSTATUS`, whatever the surrounding kernel
-streaming documentation suggests.
-
-### Sample pacing — the bug that produced black frames
-
-The final black-frame cause was that the source served samples as fast as it was
-asked for them: **measured at over 2000 a second** for a 30 fps camera. Consumers
-saw a stream that made no sense and showed nothing.
+### The consumer table
 
 ```cpp
-STDMETHODIMP VCamStream::RequestSample(IUnknown* token) {
-  DWORD sleepFor = 0;
-  { std::lock_guard<std::mutex> lock(mutex_);
-    if (shutdown_) return MF_E_SHUTDOWN;
-    if (state_ != MF_STREAM_STATE_RUNNING) return MF_E_INVALIDREQUEST;
-    const DWORD period = 1000 / (format_.fps ? format_.fps : 30);
-    const DWORD now = ::GetTickCount();
-    if (nextDue_ == 0) nextDue_ = now;
-    else if ((int)(nextDue_ - now) > 0) {
-      sleepFor = (DWORD)((int)(nextDue_ - now));
-      if (sleepFor > 250) sleepFor = 250;
-    }
-    nextDue_ = now + period;
-  }
-  if (sleepFor > 0) ::Sleep(sleepFor);
-  …
+struct ConsumerSlot {
+  volatile uint32_t inUse;
+  uint32_t pid;
+  wchar_t name[64];                     // the consuming executable
+  volatile uint32_t width, height, pixel;
+  volatile int64_t frameInterval100ns;  // 0 until a format is settled
+  volatile uint32_t streaming, framesServed, framesFresh, lastSeenMs;
+};
 ```
 
-The sleep happens **outside** the lock, and the 250 ms ceiling stops a
-misconfigured rate from wedging the pipeline.
+Eight slots. This is not a nicety — it is the shape of the design. There is one
+filter instance per consumer, each negotiating its own format, and two of them
+disagreeing is the normal case. Each instance claims a slot, writes its own
+answers into it, and heartbeats `lastSeenMs`.
 
-The other half of the fix was restating the wanted format on **every** sample
-rather than announcing it once at the start.
+Settings → Recording lists the table: program name, negotiated format, and
+whether it is merely connected or actually reading.
 
-## Formats offered
+**A quiet slot is not a dead one.** A filter that has been instantiated but not
+yet started only touches its slot when its format is negotiated, and a consumer
+sitting in a preview dialog can be slow about that. So `PruneConsumers()` treats
+a slot quiet for more than three seconds as a *candidate*, and reclaims it only
+after confirming with `OpenProcess`/`WaitForSingleObject` that the process has
+actually exited.
 
-| Resolution | Rate | Pixel format |
+## Inside the filter
+
+`vcam_filter.cpp`. One `IBaseFilter` with one output pin, which also implements
+`IAMStreamConfig` (the ranges), `IKsPropertySet` (`PIN_CATEGORY_CAPTURE`, which
+is how applications recognise a capture pin) and `IAMFilterMiscFlags`
+(`AM_FILTER_MISC_FLAGS_IS_SOURCE`).
+
+### Streaming starts in Pause, not Run
+
+```cpp
+STDMETHODIMP Filter::Pause() {
+  // A live source has nothing to hold still for. Streaming starts here rather
+  // than in Run because a graph pauses first and expects the first sample to
+  // be on its way before it ever calls Run.
+```
+
+A graph that pauses and waits for a sample that only arrives on `Run` deadlocks.
+Every live source does this.
+
+### The delivery thread paces itself
+
+`Pin::ThreadLoop()` keeps a `QueryPerformanceCounter` deadline and adds one
+frame interval per sample. Being woken by a new picture is explicitly **not** a
+reason to deliver early:
+
+```cpp
+// Woken by a new picture is not a reason to deliver early: the consumer
+// asked for a rate and gets that rate. It only means the wait ends.
+continue;
+```
+
+If it falls more than four frames behind — the machine slept, the consumer
+blocked — the deadline resets to now rather than delivering the backlog as fast
+as the loop can run.
+
+This is the part 2.x got wrong in the other direction: the Media Foundation
+source served samples as fast as they were requested, **measured at over 2000 a
+second** for a 30 fps camera, and consumers showed nothing at all.
+
+### Scaling happens in the consumer's process
+
+`Compose()` scales and letterboxes into whatever the consumer negotiated. That
+work happening inside Discord rather than inside CapView is the point: a 4:3
+console in a 16:9 camera is pillarboxed rather than stretched, and the cost is
+paid by the program that asked for the odd shape, not by everything else reading
+the same camera.
+
+## HDR
+
+Off by default, and deliberately so: something that takes the ten bits without
+understanding them shows a wrong picture. When the source is HDR and the switch
+is on, P010 is offered **first** and NV12 immediately behind it, so a consumer
+that has never heard of an HDR webcam still finds something it understands.
+
+The 2.x design needed a file in `ProgramData` to carry this switch across the
+session boundary before the shared section existed. That is gone: `sourcePixel`
+in the control block is the whole of it, and it doubles as the answer to whether
+there is anything to offer the ten bit form *from* — one field rather than two
+that can disagree.
+
+`SetSourceShape()` is called every frame whether or not anybody is watching, and
+that ordering matters. Readback is only enabled once a consumer streams, so if
+the source shape were noted when a frame was pushed, it would still be zero at
+the moment a consumer negotiated — and every consumer would fall back to the
+idle 1280×720.
+
+## Testing it without OBS
+
+`capview_vcam_test.exe` (built from `src/tools/vcam_test.cpp`, not shipped) is
+both halves of the contract in one program.
+
+```
+capview_vcam_test.exe --caps-only
+capview_vcam_test.exe --size 1280x720 --fps 30 --seconds 5
+capview_vcam_test.exe --produce --size 7680x4320 --fps 120
+```
+
+As a **consumer** it loads the DLL by path and calls `DllGetClassObject`
+directly, so it needs no registration and no administrator rights. It prints
+every capability with its ranges, optionally calls `SetFormat`, connects a
+minimal `IPin` + `IMemInputPin` sink — a DirectShow source needs nothing else on
+the other end — runs the filter, and reports the rate that actually arrived and
+whether the picture was blank.
+
+As a **producer** it publishes a moving pattern into the same shared section
+CapView publishes into, written straight against `vcam_shared.h` rather than
+against `VirtualCamera`. That is deliberate: an independent second
+implementation of the same contract, so where the two agree the contract is
+unambiguous. It also means the reading half can be exercised with no capture
+card, no installed camera, and no CapView running at all.
+
+The 8K seqlock failure above was found this way and would not have been found
+any other way.
+
+### Against the real producer
+
+The test tool standing in for CapView leaves one half untested: `VirtualCamera`
+itself, the code in CapView that owns the section and fills it from the capture
+card. A temporary per-user registration was enough to get past the "installed?"
+gate and run the real thing, with the PAL source live on the SA7160:
+
+| consumer asked for | arrived | picture |
 |---|---|---|
-| 1920×1080 | 30 | NV12, plus P010 when asked for |
-| 1280×720 | 30 | NV12, plus P010 when asked for |
-| 640×480 | 30 | NV12, plus P010 when asked for |
+| native | 300 samples in 5.005 s (59.94 fps) | luma 17..234, mean 143 |
+| 1280x720 @ 30 | 150 samples in 5.000 s (30 fps) | luma 17..233, mean 172 |
+| 640x480 @ 15 | 61 samples in 4.067 s (15 fps) | luma 16..233, mean 153 |
 
-NV12 throughout, because that is what the frame server and nearly every consumer
-want, and offering one layout means there is no conversion to get wrong.
-
-**The consumer picks**, and whatever it picks is what CapView renders into.
-`ConvertLetterboxed()` (RGBA → NV12) and `ConvertLetterboxedP010()` keep the
-picture's shape and fill the rest with black — a 4:3 console in a 16:9 camera is
-pillarboxed rather than stretched.
-
-## The HDR switch
-
-Off by default and deliberately so: something that takes the ten bits without
-understanding them shows a wrong picture, so the wide format is offered only when
-asked for. Today almost nothing on the other end knows what to do with an HDR
-webcam.
-
-The switch has to cross from CapView into a DLL running inside a service, **and
-the media source needs to know before the shared section exists** — it builds its
-list of formats when it is created. So it is the plainest thing that works across
-that boundary: a file in `ProgramData\CapView\virtual-camera-hdr` that is either
-there or not (`SetWideOffered()`). ProgramData because both accounts can reach it.
+The luma ranges are the tell: the synthetic producer paints a 16..235 ramp, so
+values that stop just short of it are the capture card's picture rather than the
+test pattern. CapView's own log agreed from the other side — `Leser da`,
+`Leser weg`, and a published count climbing by about 61 a second.
 
 ## Known behaviour
 
-Slightly choppy in Discord. Discord's own handling of virtual cameras, not
-CapView's pacing — the same source is smooth in OBS on the same machine at the
-same time.
+- **Not visible to packaged apps.** See the trade at the top.
+- **Slightly choppy in Discord** under 2.x. Whether the DirectShow path changes
+  that is untested — it was Discord's own handling of virtual cameras rather
+  than CapView's pacing, and the same source was smooth in OBS on the same
+  machine at the same time.
