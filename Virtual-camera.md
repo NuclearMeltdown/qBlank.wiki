@@ -30,7 +30,7 @@ thing was finished and in daily use:
 |---|---|---|
 | Where the camera code runs | Frame Server service, session 0 | inside the consuming program |
 | Shared objects | `Global\`, needs `SeCreateGlobalPrivilege` | `Local\`, needs nothing |
-| Formats offered | 1080p, 720p, 480p — all at 30 | the source's own, plus a continuous range |
+| Formats offered | 1080p, 720p, 480p — all at 30 | the source's own, plus the ordinary sizes below it |
 | Updating the DLL | stop a system service | replace a file |
 | Windows version | 11 (build 22000) and later | anything CapView runs on |
 | Reaches packaged apps | yes | no |
@@ -72,29 +72,60 @@ ranges. Chromium does that, which means Discord and every browser do:
 1920×1080  1600×900  1280×720  960×540  854×480  640×480  640×360  320×240
 ```
 
-Nothing larger than the source is offered, with one exception: 720p is always in
-the list even from a 576i source, because a consumer with a fixed wish list
-needs its wish to be present at all.
+Nothing larger than the source is offered, and there is no exception. 720p used
+to be in the list even from a 576i source, on the reasoning that a consumer with
+a fixed wish list needs its wish to be present. What that actually bought was a
+576i console permanently displayed at 720p: a program picks the largest entry it
+likes and then keeps that choice for as long as it holds the camera. Discord did
+exactly that. Offering only what exists costs such a consumer nothing — it
+takes the next size down, or upscales at its own end, where the work belongs.
 
-### The ranges
+While CapView is not running there is no source to be smaller than, so the list
+is offered whole. A consumer that opens the camera before CapView starts should
+not be pinned to the stand-in's shape once a real picture arrives.
 
-`GetStreamCaps` fills a `VIDEO_STREAM_CONFIG_CAPS` alongside each type:
+### The capabilities
+
+`GetStreamCaps` fills a `VIDEO_STREAM_CONFIG_CAPS` alongside each type, and each
+one describes that type and nothing else:
 
 ```cpp
-c->MinOutputSize      = { 32, 32 };
-c->MaxOutputSize      = { max(srcW, 1920), max(srcH, 1080) };
+c->MinOutputSize      = { w, h };          // this entry's own size,
+c->MaxOutputSize      = { w, h };          // both ends
 c->OutputGranularityX = 2;                 // chroma is half resolution
 c->OutputGranularityY = 2;
 c->MinFrameInterval   = srcInterval;       // fastest: the source's own rate
 c->MaxFrameInterval   = kSlowestInterval;
 ```
 
-No ceiling of its own — the maximum follows the source. Put 8K at 120 in front
-of it and 8K at 120 is what it advertises. The floor of 1920×1080 exists only so
-a consumer asking for something ordinary is not refused by a 240p source.
+There is no ceiling of its own — the largest entry follows the source. Put 8K at
+120 in front of it and 8K at 120 is what it advertises.
+
+It used to advertise a *size range* per entry instead, `32×32` up to
+`max(srcW, 1920) × max(srcH, 1080)`, on the reasoning that a consumer which
+reads ranges could then ask for anything without finding it in a list. The
+reasoning was sound and the result was not, because OBS reads those bounds
+straight into its resolution dropdown. From a 576i console the list therefore
+offered `32×32` at one end and `1920×1080` at the other, neither of which the
+camera had, and both of which survived restarting OBS — they were never a
+description of the source, so nothing about the source could change them.
+
+Asking for a size that is not advertised still works: `QueryAccept` takes
+anything from 32×32 up to the source's size, or 1920×1080 when the source is
+smaller. Advertise narrowly, accept broadly.
 
 `MinFrameInterval` is the source's interval rather than something invented: the
 camera will divide a rate down but never make frames up.
+
+### A consumer keeps the filter it loaded
+
+Windows identifies a loaded module by name, which is why the DLL's filename
+carries a hash of its contents — installing a new CapView lays down a new file
+rather than replacing one that may be in use. The other half of that is worth
+knowing: **a program that was already running when the camera was installed or
+updated keeps the filter it loaded** until it is restarted. It is not a stale
+picture but stale *code*, so it can show behaviour that no longer exists in the
+build sitting on disk. Restarting the consuming program is the whole fix.
 
 ### What a consumer actually gets
 
@@ -133,11 +164,15 @@ program:
   asks for the resolution written in the box and will keep asking for it
   forever. On **Device Default** it takes the first thing the camera offers,
   which is the source's own shape. Set it to Device Default and it follows the
-  console; leave it on Custom and it never will.
+  console; leave it on Custom and it never will. What Custom *offers* is now
+  only what the camera actually has — that is what narrowing the capabilities
+  above bought — so a stale 1080p in that box no longer has a matching entry to
+  keep it looking legitimate.
 - **Discord** — settles a format when the camera goes live and holds it for that
   call. Turning the camera off and on again in Discord renegotiates. Observed in
   the consumer table asking for 1280×720 at **60**, not the 30 assumed here
-  before anyone had watched it.
+  before anyone had watched it. From a 576i console there is no 720p entry to
+  find any more, so it takes 720×576 and the upscale stops happening at all.
 - **Browsers** — take whatever the page's `getUserMedia` constraints ask for,
   per `getUserMedia` call.
 
