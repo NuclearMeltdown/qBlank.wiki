@@ -117,32 +117,38 @@ write. A subject that reaches across four tabs is a subject.
 ### Inside the Picture tab
 
 It is the fullest tab by a distance, so its sections are ordered rather than
-merely listed: **first what makes the picture correct, then what makes it
-pretty.**
+merely listed: **at the top what somebody reaches for on a source they have
+just plugged in, at the bottom what stands right on its own.**
 
 | | |
 |---|---|
 | Scaling | filter, sharpening, aspect ratio, rotation, line doubling |
-| Native pixel grid | undoing the card's fixed sampling rate |
+| Picture controls | brightness, contrast, saturation, hue |
 | Fields | deinterlacing and field order |
 | Crop | |
+| Native pixel grid | undoing the card's fixed sampling rate |
 | Composite filter | |
-| Colour | range and matrix |
-| Picture controls | brightness, contrast, saturation, hue |
 | Cathode ray tube | scanlines and mask |
+| Colour | range and matrix |
 
-The two ends are the reason for everything between them. The composite filter
-recovers what the transmission spoiled; the CRT section deliberately lays
-something back on top that was never in the signal. Side by side they read as
-two matters of taste, and one of them is not.
+Two pairings carry the middle. **Crop and the native pixel grid** sit together
+because they count the same thing — pixels of the source, one saying which to
+throw away and the other how many the console really drew. **Colour is last**
+because it measures itself: range and matrix are decided from the picture, so
+reaching for them means the measurement was wrong, and that is the rare case.
 
-Three things moved to arrive there. **Deinterlacing and the crop came up**,
-because they are what somebody reaches for on a source they have just plugged
-in, and both used to sit below the composite filter — the longest section on the
-page. **Aspect ratio and rotation moved into Scaling**, which is where they
-belong: they had no heading of their own and so fell under *Cathode ray tube* by
-accident, making two settings that reach every recording and screenshot look
-like nostalgia.
+The controls that moved furthest were the ones that had never been placed at
+all. **Aspect ratio, rotation and line doubling had no heading of their own**
+and so fell under *Cathode ray tube* by accident, which made three settings that
+reach every recording and screenshot look like nostalgia. They belong to
+Scaling, and the square-pixel help text already assumed as much: it spoke of
+"the scaling filter chosen above" while pointing four sections up the page.
+
+What the order cannot fix is that the composite filter and the CRT section end
+up as neighbours. One recovers what the transmission spoiled and the other lays
+something back on top that was never in the signal; side by side they read as
+two matters of taste, and one of them is not. Nothing inside a single tab
+separates them — that would take a tab of its own.
 
 ### Tab persistence
 
