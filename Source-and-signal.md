@@ -104,45 +104,51 @@ The setting has three states, encoded in one `long` in the profile:
 
 ### How automatic works
 
-Two pieces, both in `src/app.cpp`.
+Two stages, and the reason there are two is that the card answers only one
+question — `get_HorizontalLocked`, which is about line frequency and says
+nothing about colour. Several standards lock equally well on the same line
+count, and the decoder reports a lock for the wrong one just as confidently as
+for the right one.
 
-**`StartSignalWatch()`** spawns a thread that polls `VideoStandardLocked()` every
-250 ms (as twenty-five 10 ms naps, so shutdown does not have to wait a quarter
-second) and publishes the answer into `signalLocked_` with a sequence counter
-`signalSeq_`. The thread holds its own `ComPtr` reference to the filter, so
-tearing the graph down cannot pull the object out from under it — the worst case
-is asking a filter that is no longer running and being told so.
+1. **The lock.** `StartSignalWatch()` polls the standard and the lock flag
+   together, ten times a second, and `UpdateVideoStandard()` steps through one
+   candidate per line count and colour system until one locks. Measured on the
+   SA7160, a lock takes 0.24–0.26 s.
+2. **The colour round.** `VerifyStandardColour()` measures the picture rather
+   than asking the card: how much colour there is, and how far the dark areas
+   are tinted. The second number is what catches a misdecode — SECAM-decoding a
+   PAL signal does not produce a grey picture but a strongly tinted one, which
+   the "has colour" test alone would wave through.
 
-**`UpdateVideoStandard()`** runs on the main loop and is the state machine:
+Most of the time stage two costs one measurement and no switching: a standard
+that already shows confident colour with neutral darks is the answer. The full
+round only runs when that is in doubt, and only when there is enough lit picture
+for candidates to differ on — on a black screen every standard measures the same
+zero.
 
-- Does nothing unless the profile says `-1` and the capture is running.
-- Waits for **two** fresh readings since the standard was last changed
-  (`signalSeq_ - standardSeqAtSet_ >= 2`), so what is being judged is the
-  standard that is actually set rather than the one before it.
-- **Locked** → settled. If a candidate was being tried, the line count may have
-  changed with it, so `StartCapture()` rebuilds the graph around the new format
-  and a toast names the standard that won.
-- **Not locked** → after `kStandardLostSeconds` (1.5 s) of no lock, step to the
-  next candidate, set it, and wait `kStandardSettleSeconds` (0.6 s) before
-  looking again.
-- After one full pass with nothing locking, back off for
-  `kStandardBackoffSeconds` (6 s). The console is probably off, and there is no
-  point poking the card ten times a second about it.
+From a wrong standard to a confirmed right one, measured against a GameCube at
+60 Hz: **6.3 seconds**, of which 3.1 is the single measurement that confirms the
+result.
 
-`AutoStandardCandidates()` returns **one candidate per line count and colour
-system**, not one per table entry: PAL B, PAL 60, NTSC M, NTSC M (Japan), SECAM
-B. Trying PAL B and then PAL G would be asking the same question twice — they
-differ in the sound carrier, which is no part of the picture.
+The details — every threshold, what each one is worth, and the measurements
+behind them — are on their own page:
+**[Automatic video standard](Automatic-video-standard)**.
 
 ### The limit of automatic mode, stated plainly
 
-The only measurement a card offers is whether its decoder has locked. On this
-hardware some standards report a lock with **nothing connected at all**. The
-mode therefore cannot distinguish "no signal" from "right standard", and will
-settle on whatever answers first.
+The only measurement a *card* offers is whether its decoder has locked, and on
+this hardware some standards report a lock with **nothing connected at all**.
+That is why stage two exists: what settles the colour system is the picture, not
+the card.
 
-That is why the tab shows which standard it settled on rather than leaving you
-to guess, and why the mode is not the default.
+What is left over is a genuine limit rather than a missing feature. A
+black-and-white source cannot be resolved beyond its line count — there is
+nothing in the picture to decide with — so after three attempts the region
+default stands. And NTSC M and NTSC M (Japan) are not distinguished at all: they
+differ in the setup pedestal, which is a brightness property, not a colour one.
+
+The tab still shows which standard it settled on rather than leaving you to
+guess.
 
 ## The subcarrier frequency
 

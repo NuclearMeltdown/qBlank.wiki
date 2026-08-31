@@ -15,6 +15,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 |---|---|
 | [Latency](Latency) | The capture path end to end, and the four decisions that make it short |
 | [Source and signal](Source-and-signal) | Device enumeration, format forcing, the analogue video standard |
+| [Automatic video standard](Automatic-video-standard) | How the standard is found and confirmed, and what every threshold is worth |
 | [Colour range and matrix](Colour-range-and-matrix) | Why the range is measured from the pixels rather than read from the format |
 | [Signal detection](Signal-detection) | Telling snow from a scene cut, and the empty state |
 | [Deinterlacing](Deinterlacing) | How interlace is detected, and what the five modes actually do |

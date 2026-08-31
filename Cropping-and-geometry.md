@@ -40,6 +40,10 @@ crop overlay simply asked for the wrong list.
 buffer, and Detect applies what it has measured — unless too much of the picture
 would go, which is its own section below.
 
+It is on three things, because the moment you want it is rarely the moment you
+have a settings window open: the **Detect** button in the settings, the entry in
+the right-click menu, and **F8**.
+
 ### What counts as picture
 
 ```cpp
@@ -147,6 +151,33 @@ The refusal names the number it refused on, so it can be checked rather than
 believed. Six consecutive live measurements of the GameCube home screen came out
 between 35 % and 37 %; that they moved at all is its own evidence, since a
 border does not wander and a rotating cube does.
+
+## A crop is dropped when the source changes size
+
+`UpdateCropForFormat()`
+
+The four numbers are **counts of source pixels** — `cropLeft = 20` means twenty
+of 720 — so they stop meaning anything the moment the source is a different size.
+A crop measured on a 720×576 PAL picture, left in place when the console
+switches to 60 Hz and the capture becomes 720×480, is no longer describing a
+border; it is cutting into the picture at coordinates that belong to a different
+frame.
+
+So when the source size changes, the crop is set to zero. The old values go to
+the log, and a notice says what happened:
+
+> Video format changed (720×480) — crop reset
+
+This happens on its own during an
+[automatic standard change](Automatic-video-standard), which is exactly when a
+line count changes without anyone touching a setting.
+
+It is deliberately **not** re-measured automatically. The moment a standard
+changes is the worst possible moment to measure a border: the graph has just been
+rebuilt, the console is often mid-boot, and a logo on black is precisely the case
+the refusal above exists for. Sending the measurement straight into its own guard
+would achieve nothing but a refusal in the log. **F8** is there for when there is
+a real picture to measure.
 
 ## Line doubling
 

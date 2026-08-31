@@ -92,6 +92,8 @@ and both are noted in the source at the table:
 
 - **`videoStandard`** — the index into `kStandards` in
   `src/capture/dshow_util.cpp`. Entries may be **appended but never reordered**.
+  Two values are not indices: `0` means leave the decoder alone and `-1` means
+  find it, which is what the [automatic search](Automatic-video-standard) reads.
 - **`speed`** — the old software encoder speed, kept working alongside the newer
   preset setting so nobody's existing configuration changes meaning. See
   [Encoder settings](Encoder-settings).

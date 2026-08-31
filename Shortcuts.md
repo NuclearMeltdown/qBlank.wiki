@@ -11,8 +11,10 @@
 | F1 | Statistics |
 | F2 | Settings |
 | F5 | Restart capture |
+| Shift+F5 | Reinitialise card |
 | F9 | Start / stop recording |
 | F10 | Screenshot |
+| F8 | Detect border |
 | M | Mute |
 | `+` / `-` or mouse wheel | Volume |
 | Ctrl+1 … Ctrl+9 | Switch profile |
@@ -37,8 +39,8 @@ you can get stuck inside.
 
 ```cpp
 enum class HotkeyAction {
-  Fullscreen, Settings, Stats, RestartCapture, Record, Screenshot,
-  Mute, VolumeUp, VolumeDown, Count
+  Fullscreen, Settings, Stats, RestartCapture, ReinitCard, Record,
+  Screenshot, DetectCrop, Mute, VolumeUp, VolumeDown, Count
 };
 
 struct HotkeyBinding {
@@ -47,9 +49,17 @@ struct HotkeyBinding {
 };
 ```
 
-Nine actions, each with one binding, held in a `Hotkeys` struct indexed by the
+Eleven actions, each with one binding, held in a `Hotkeys` struct indexed by the
 enum. `HotkeyAction::Count` doubles as "no action bound to this combination",
 which is what `Hotkeys::Find()` returns on a miss.
+
+Two of them earn their place by being needed exactly when a dialog is the last
+thing you want to open. **Shift+F5** rebuilds the card's device list from
+scratch, for when a card was plugged in or re-enumerated after CapView started.
+**F8** measures the black border around the picture and crops to it — useful
+whenever a source changes size, because a crop is a count of source pixels and
+is dropped when that count stops meaning anything (see
+[Cropping and geometry](Cropping-and-geometry)).
 
 Modifiers must match **exactly** — `HotkeyBinding::Matches()` compares all three,
 so F9 and Shift+F9 are different bindings rather than one swallowing the other.
