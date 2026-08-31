@@ -180,12 +180,40 @@ for the two wrong versions that came before it, both of which were a number.
 
 ## Where the remaining milliseconds are
 
-The 1 ms figure is frame age at draw time. It does not include, and CapView
-cannot measure:
+The overlay's **Pipeline** row is the span CapView is answerable for: from the
+moment a frame lands in the sink to the moment `Present` returns and the frame
+belongs to the compositor. Upload, deinterlacing, filters, scaling, drawing, the
+present queue and — with VSync on — the wait for the flip are all inside it.
 
-- the card's own capture and DMA latency
-- the display's processing
+It used to be measured to the start of the draw instead, and read around 1 ms.
+That was not wrong so much as uninformative: the loop sleeps on the capture
+event, so a draw almost always begins a fraction of a millisecond after the
+frame arrives, and the number mostly reported that the render thread had woken
+up. Everything the program actually does with a frame happened after the
+measurement stopped.
+
+Measured on a GameCube over composite, 480i at 29.97 fps, VSync on:
+
+| | Pipeline |
+|---|---|
+| Deinterlacing off | **0.6 – 1.1 ms**, excursions to about 7 as the source's 29.97 Hz drifts against a 60 Hz flip |
+| Bob deinterlacing | **8.8 – 9.5 ms**, peaks 20 – 27 |
+
+The second row is not a cost that bob added and the first row was hiding. Bob
+draws each arrived frame twice, and the second draw is deliberately placed half
+a frame later so the two fields appear at the times they were captured. That
+draw shows a frame that has been in the building for about 16.7 ms, and now the
+number says so. Averaged over both draws, `(0.9 + 16.7) / 2` is the 8.8 that
+turns up.
+
+What is outside it, and what CapView cannot measure from where it stands:
+
+- the card's own field capture, DMA and driver latency, ahead of the sink — on
+  480i this is the largest term in the whole chain, because the card delivers
+  woven frames and the first line of one is a full 33.4 ms older than the last
 - DWM composition, when not in fullscreen
+- the cable, the display's processing, and the panel's own pixel response
 
-Fullscreen removes the last of those. The overlay's frame-age reading is the
-honest part of the number; the rest of the chain is the card's and the monitor's.
+Fullscreen removes the second of those. The rest is the card's and the
+monitor's, and no number this program prints can stand in for them: this is a
+pipeline delay, not the age of the light.

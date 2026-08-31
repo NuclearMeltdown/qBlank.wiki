@@ -134,7 +134,7 @@ F1 cycles `StatsDetail`, which has three levels:
 
 | `StatsDetail` | Shows |
 |---|---|
-| `Compact` | Frame rates and frame age |
+| `Compact` | Frame rates and pipeline delay |
 | `Normal` | Those, plus capture format, colour handling and audio buffer |
 | `Full` | Everything, including device names and dropped frame counts |
 

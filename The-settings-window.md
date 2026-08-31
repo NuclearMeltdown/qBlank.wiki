@@ -296,9 +296,11 @@ and immediate context. Two things follow:
   ImGui draw call for the dialog went through the exact context the preview
   needed. Separate contexts, separate queues.
 
-Measured with the settings window open and overlapping the preview: frame age
-**0.5 to 1.6 ms**, against a preview that previously had to run at a queue of
-three to stay under a millisecond at all.
+Measured with the settings window open and overlapping the preview: **0.5 to
+1.6 ms**. That was frame age as it was then defined, stopped at the start of the
+draw rather than at the present, so it is not directly comparable with the
+pipeline figure the overlay shows today. It stands against a preview that
+previously had to run at a queue of three to stay under a millisecond at all.
 
 ### What it costs
 
