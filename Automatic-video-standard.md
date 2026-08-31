@@ -326,11 +326,10 @@ visible colour, 3.0× when both are faint, and nothing counts below a floor of
 colour, the one with the cleaner darks wins.
 
 In the round above that margin was met by a hair: 0.192 against NTSC 4.43's
-0.119 is 1.61×, where 1.6 is required. Worth knowing, and not worth loosening —
-the two share the same 4.43 MHz subcarrier, so a run where they land the wrong
-side of the line ends in no decision at all rather than a wrong one, and the
-standard already set stays. The rule is built to be reluctant in exactly that
-direction.
+0.119 is 1.61×, where 1.6 is required. That is not an accident of the scene, and
+it is not fixed by loosening the margin — those two standards share the same
+4.43 MHz subcarrier, and neither colour amount nor darks can separate them at
+all. What separates them is measured directly, one section down.
 
 There is deliberately **no absolute threshold** for "this black is tinted".
 Below the luma threshold there are also genuinely dark red and dark blue areas,
@@ -339,6 +338,83 @@ scene — an absolute number measures the scene as much as the carrier. The
 comparison does not: all candidates see the same scene, so what separates them
 is the carrier alone. The first attempt at a fixed value, 0.060, promptly threw
 out the *correct* standard.
+
+### Two standards on one carrier
+
+PAL 60 and NTSC 4.43 cannot be told apart by the two rules above, and the
+reason is not a threshold that needs tuning. They carry colour on the **same
+4.43 MHz subcarrier**. The only difference is that PAL reverses the V (R−Y)
+phase on every other line and NTSC does not — and both `chromaEnergy` and
+`darkChromaEnergy` average over blocks that span more than one line, which is
+precisely where that reversal cancels itself out.
+
+So the wrong standard measured *less*. An NTSC decoder on a PAL signal leaves
+the reversal in place, adjacent lines partly cancel, and the result is less
+colour overall **and** less colour in the darks. Which meant NTSC 4.43 kept
+winning "cleanest blacks" by decoding less. Nothing built on those two numbers
+can fix that; the sign is wrong, not the size.
+
+`VideoRenderer::chromaAltV()` measures the reversal itself. Within each chroma
+block it takes four lines of the **same field** — frame lines *n*, *n+2*, *n+4*,
+*n+6*, since the frame that reaches the analyser is woven — averages Cb and Cr
+along each, and returns the alternating part, `(c₀ − c₁ + c₂ − c₃) / 4`. Cb and
+Cr rather than U and V so that both axes have the same span and can be compared
+against one another.
+
+A candidate is ruled out when **both** hold:
+
+| | |
+|---|---|
+| `kAltFlipping` | V alternation at or above 0.005 |
+| `kAltAxisRatio` | and more than 4× the U alternation |
+
+Both are needed. Magnitude alone would fire on any picture with fine horizontal
+detail — but such detail alternates on **both** axes, and a reversed phase
+stands on V alone, which is what the ratio catches. The ratio alone would fire
+on noise, where both numbers sit near zero; the magnitude floor keeps it quiet
+there.
+
+Twelve rounds per standard, on a GameCube putting out PAL 60:
+
+| Candidate | V alternation | V / U |
+|---|---|---|
+| NTSC 4.43 (wrong) | 0.0070 – 0.0515 | **7.7 – 14.6** |
+| **PAL 60** (correct) | 0.0002 – 0.0026 | 0.5 – 2.0 |
+| NTSC M | 0.0001 – 0.0005 | 0.4 – 0.8 |
+| PAL M | 0.0001 – 0.0008 | 0.1 – 1.0 |
+
+No overlap on either axis, with a factor of three to four in hand on both.
+Pinned to NTSC 4.43 and then asked ten times in a row: corrected on the first
+press and unchanged on the other nine. The build before this one got it wrong
+four times in nine.
+
+This is a **disqualification**, ranking with tinted darks — a candidate that
+does this is not decoding worse, it is decoding the wrong signal — so it is out
+of both stages rather than merely behind in one.
+
+Of the starting standard's two readings it takes the **larger** value, and
+deliberately does not follow the choice made for colour and darks. Those two
+depend on the scene, so which reading is the meaningful one is a real question.
+The alternation depends on the standard: a decoder that undoes the phase
+reversal correctly cannot suddenly show it in a second reading, and noise and
+flat scenes only push the number down. Whoever has it in either reading has it.
+
+Two things it deliberately does not do. It does not fire on **SECAM** decoded as
+PAL: SECAM alternates *which* component each line carries, so both axes move and
+the ratio test stays silent — and that case is exactly what the darks rule was
+calibrated on. The two rules cover complementary failures rather than
+overlapping.
+
+And it has only been measured in **one direction** — a PAL signal offered to an
+NTSC decoder. The mirror case, an NTSC signal offered to a PAL decoder, should
+produce the same signature for the same reason (the decoder inverts a line that
+was never inverted), and on a genuine NTSC source the dangerous rival is PAL M,
+whose subcarrier sits only 4 kHz away. But a decoder that averages adjacent
+lines to cancel phase errors would suppress the evidence, and whether this card
+does that is not known. The rule is written so that this costs nothing: it can
+only **rule out**, never promote. If it stays quiet, the decision falls back to
+colour and darks exactly as before, and it cannot fire on a correct standard
+because a matched decoder produces no alternation on either axis.
 
 ### The scene does not wait
 
@@ -614,6 +690,11 @@ search started by hand and for the round itself — not for this.
 - **NTSC M and NTSC M (Japan) are not distinguished.** They differ in the setup
   pedestal, a brightness property; telling them apart would need a different
   measurement than this one.
+- **The alternation test is calibrated in one direction only** — a PAL signal
+  offered to an NTSC decoder. It should hold in reverse for the same physical
+  reason, but that has not been measured, and a decoder that averages adjacent
+  lines could hide the evidence. It can only rule a candidate out, so the cost
+  of it staying quiet is the older behaviour and nothing worse.
 - **Everything here was measured on one card**, a StarTech PEXHDCAP60L (SA7160),
   against a GameCube over composite. The thresholds are grounded in that
   hardware.
