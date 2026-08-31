@@ -14,6 +14,7 @@
 | Shift+F5 | Reinitialise card |
 | F9 | Start / stop recording |
 | F10 | Screenshot |
+| F7 | Detect video standard |
 | F8 | Detect border |
 | M | Mute |
 | `+` / `-` or mouse wheel | Volume |
@@ -40,7 +41,7 @@ you can get stuck inside.
 ```cpp
 enum class HotkeyAction {
   Fullscreen, Settings, Stats, RestartCapture, ReinitCard, Record,
-  Screenshot, DetectCrop, Mute, VolumeUp, VolumeDown, Count
+  Screenshot, DetectCrop, DetectStandard, Mute, VolumeUp, VolumeDown, Count
 };
 
 struct HotkeyBinding {
@@ -49,17 +50,25 @@ struct HotkeyBinding {
 };
 ```
 
-Eleven actions, each with one binding, held in a `Hotkeys` struct indexed by the
+Twelve actions, each with one binding, held in a `Hotkeys` struct indexed by the
 enum. `HotkeyAction::Count` doubles as "no action bound to this combination",
 which is what `Hotkeys::Find()` returns on a miss.
 
-Two of them earn their place by being needed exactly when a dialog is the last
+Three of them earn their place by being needed exactly when a dialog is the last
 thing you want to open. **Shift+F5** rebuilds the card's device list from
 scratch, for when a card was plugged in or re-enumerated after CapView started.
 **F8** measures the black border around the picture and crops to it — useful
 whenever a source changes size, because a crop is a count of source pixels and
 is dropped when that count stops meaning anything (see
 [Cropping and geometry](Cropping-and-geometry)).
+
+**F7** runs the video standard search again from the start, both stages, even
+when the current standard holds and shows plenty of colour — the one case the
+automatic search cannot see, because colour that is *wrong* is still colour (see
+[Automatic video standard](Automatic-video-standard)). F7 and F8 sit next to
+each other because they are the same kind of command: a measurement on the
+picture in front of you, triggered because you can see something the automation
+does not measure. Both need a real picture; neither decides anything on black.
 
 Modifiers must match **exactly** — `HotkeyBinding::Matches()` compares all three,
 so F9 and Shift+F9 are different bindings rather than one swallowing the other.

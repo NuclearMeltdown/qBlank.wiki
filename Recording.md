@@ -163,8 +163,10 @@ the UI afterwards: a success is its own file on disk.
 
 ## Splitting
 
-Optional, and by **file size only** — `splitSizeMb`, default 4000, which is the
-FAT32 case it exists for.
+### By file size
+
+Optional, and off by default — `splitSizeMb`, default 4000, which is the FAT32
+case it exists for.
 
 `App::FeedRecorder()` polls `outputFileSize()` once a second and, past the limit,
 calls `StopRecording()` immediately followed by `StartRecording()`.
@@ -172,6 +174,56 @@ calls `StopRecording()` immediately followed by `StartRecording()`.
 That is a restart, not a seamless cut: ffmpeg has to close the container it is
 writing, and a fraction of a second is lost at the boundary. Which is why it is
 off unless somebody really is on FAT32.
+
+### When the source changes
+
+Not optional, and not a setting. `-s WxH` and `-r <fps>` stand fixed in the
+command line for the length of a file, and rawvideo carries no header that could
+ever say anything else. A console switched from 60 to 50 Hz mid-recording, a
+switch box, a cable pulled and put back — from that moment the frames arriving
+do not fit the file being written. The old behaviour was to write them anyway:
+wrong line count, wrong tempo, and ffmpeg with no way of noticing.
+
+The recording is now **cut and continued in a new file** at the new shape, the
+same `StopRecording()` / `StartRecording()` pair the size split uses. Two things
+are compared each pass, both against what ffmpeg was actually told at the start
+(`Recorder::frameWidth()`, `frameHeight()`, and `recordSourceFps_`):
+
+| | Threshold |
+|---|---|
+| Frame size | any difference, rounded down to even the way `Start` rounds |
+| Frame rate | more than 8 % from the rate the file was opened with |
+| Held for | 1.5 s before anything is cut |
+
+The rounding matters: an odd source is a legitimate one — a crop can leave 721
+columns — and `Start` already writes 720 into the command line on purpose.
+Comparing raw numbers would cut such a file once a second forever.
+
+The **1.5 seconds** are there for the standard search. A search walks through
+several line counts on its way to an answer (see
+[Automatic video standard](Automatic-video-standard)), and the timer restarts
+whenever the observed shape changes, so a whole search produces at most one cut
+— the one where it settles. A search that ends where it started produces none.
+
+The rate is compared **undoubled**, before the deinterlacer's frame doubling is
+applied. Somebody switching the deinterlacer mid-recording is changing a
+setting, not the source, and that must not cut the file. A genuine 25 → 29.97
+does.
+
+Underneath this sat a real out-of-bounds read, which is the reason it is not
+optional. `PushVideo()` copied `height_` rows of `width_ * 4` bytes out of the
+staging buffer without checking how large the frame in it actually was; a source
+that had just gone from 576 to 480 lines read a fifth of a frame past the end of
+it. `PushVideo()` now takes the frame's dimensions and drops anything that does
+not match, which covers the fraction of a second between the source changing and
+the app noticing.
+
+The same comparison catches an older case for free. The rate written into `-r` is
+the measured arrival rate, and that measurement counts frames over a window of at
+least a second rather than averaging — so a recording started immediately after a
+graph rebuild can latch a half-filled window and write the wrong number into the
+command line. A second and a half later it no longer matches what is arriving,
+and the recording continues in a new file at the correct rate.
 
 ## When ffmpeg dies
 

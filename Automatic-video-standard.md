@@ -302,6 +302,93 @@ If no measurement comes back at all within `kColourGiveUpSeconds` (10 s), the
 format has no readable chroma or too few frames are getting through. That is not
 an error, only a no.
 
+## What the picture says while the search runs
+
+`App::StandardSearchText()`. Both stages are visible whether or not anything is
+written on top of them — the standards are switched in front of you, and the
+picture changes with each one. What is *not* visible is why it is happening, and
+that part is measured. It is on screen as two lines over the picture:
+
+> **Checking colour: PAL 60 (3/5)**
+> Colour reaches into the blacks — comparing the 4 standards with 525 lines
+> (the first one twice)
+
+The headline names the standard on screen right now and the step. The second
+line names the reason, of which there are three:
+
+| Reason | What was measured |
+|---|---|
+| *Colour unclear* | chroma below `kChromaConfident` on a standard that could be right |
+| *Colour reaches into the blacks* | dark-block chroma at or above `kDarkTinted` — the signature of a wrong carrier |
+| *Triggered by hand* | F7, with nothing measurably wrong |
+
+In stage one there is only one possible reason — the card does not lock on the
+standard that is set — so the counter is the whole of the information: which
+candidate of how many is being tried.
+
+**The colour round counts steps, not standards.** Its candidate list carries the
+starting standard twice, once at the front and once at the end, so that the last
+measurement is taken under the same conditions as the first (see *The scene does
+not wait*). Counting standards would print "5 of 4"; counting steps and saying
+*the first one twice* in the line below prints something that adds up.
+
+A counter matters more than it looks. A search without one is a search without
+an end — there is no way to tell whether it finishes in a second or in ten — and
+that is the difference between waiting and watching.
+
+The overlay steps aside while the settings window is open, which says the same
+thing in its own line under the standard dropdown — *Scanning: PAL 60 …* — and
+in more detail besides, with the lock state and the live format next to it.
+
+## Running the search by hand
+
+**F7**, or *Detect video standard* in the right-click menu.
+`App::RescanVideoStandard()`.
+
+The automatic search has one blind spot, and it is not small. It acts when the
+lock is lost, and it acts when the colour measures wrong. A standard that holds
+its lock and shows plenty of colour with clean blacks is never doubted — the
+fast path takes it and nothing else runs. That is correct for the case it was
+built for and useless for the one it was not: **colour that is wrong rather than
+missing**. Grass in the wrong colour is, to every measurement on this page,
+colour.
+
+A person sees it immediately. So there is a key for it.
+
+F7 resets both stages: candidate index, sweep count, retry deadlines, and the
+colour round with them. The round it starts **skips the fast path** — that is
+the whole point, since the fast path is exactly what waves the suspect standard
+through. The log line says so, and so does the second line on screen.
+
+The wish is held as a **deadline, not a flag**
+(`standardForceColourUntilQpc_`, 30 s). Pressing F7 on a black picture produces
+no round at all: nothing can be told apart on black, so the round waits for a
+lit frame — that is the *Postponed* row in the table above, and it consumes no
+attempt. A flag would then stand indefinitely, and the picture would start
+cycling through standards two minutes later with nothing on screen to explain
+it. A deadline expires on its own.
+
+`ResetStandardColourCheck()` deliberately does **not** clear it. A graph rebuild
+runs that reset, and a graph rebuild is exactly what tends to happen in the
+second after the key is pressed.
+
+Three cases are refused, each with a notice rather than silence — a key that
+appears to do nothing looks broken:
+
+| Case | Notice |
+|---|---|
+| Capture not running | *No source is running.* |
+| Input is not analogue | *Only analogue inputs have a video standard.* |
+| The profile pins a standard | *The video standard is fixed — set it to Automatic to search.* |
+
+The last one is the interesting refusal. A fixed standard is a decision somebody
+made, and a key that overturns it in passing would be a surprise. It stays
+fixed; the notice says what to change if that is not what was wanted.
+
+The route to all of this used to be picking a fixed standard in the dropdown and
+setting it back to automatic. That works, and nobody finds it who does not
+already know it.
+
 ## The crop is dropped when the format changes
 
 `UpdateCropForFormat()`. A crop is a count of **source pixels** — `cropLeft = 20`

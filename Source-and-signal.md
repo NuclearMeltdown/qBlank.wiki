@@ -147,8 +147,16 @@ nothing in the picture to decide with — so after three attempts the region
 default stands. And NTSC M and NTSC M (Japan) are not distinguished at all: they
 differ in the setup pedestal, which is a brightness property, not a colour one.
 
+There is a third limit, and it is the one a key exists for: neither measurement
+can see colour that is simply **wrong**. A standard that holds its lock and
+delivers a strongly coloured picture is never doubted, even when every hue in it
+is off. That is a case a person spots at a glance and no threshold on this page
+catches, so **F7** runs both stages again on demand — see
+[Automatic video standard](Automatic-video-standard#running-the-search-by-hand).
+
 The tab still shows which standard it settled on rather than leaving you to
-guess.
+guess, and says so while a search is still running rather than naming a guess as
+though it were a decision.
 
 ## The subcarrier frequency
 

@@ -71,6 +71,27 @@ all.
 are contradictory instructions and ffmpeg resolves them by quietly ignoring one;
 better to send only one.
 
+### Both numbers sit under the setting that decides between them
+
+Bitrate used to live in the Recording tab and quality here, which made a pair of
+settings unreadable: at constant quality the encoder ignores the bitrate
+entirely, and the slider for it was one tab away, fully operable and doing
+nothing at all.
+
+Both are now directly under the rate control combo, and whichever does not apply
+is **greyed out rather than hidden** — the same argument as everywhere else on
+this page. Greyed out says "not in effect here"; hidden says nothing, and makes
+the page jump as well. The help marker on the disabled one says which setting
+takes over.
+
+The bitrate slider is **logarithmic**. Its range is 1000 to 100000 kbit/s, and
+laid out linearly the part a card like this actually lands in — 1 to 10 Mbit —
+took nine percent of the track, with the other ninety percent reserved for
+hardware that is not in the machine. Logarithmic gives the used range half the
+track. Next to it is a number field, because a slider gets close and this is a
+number people often want exactly; Ctrl+click on the slider does the same thing,
+but nobody finds that who is not told. Both are clamped to the same range.
+
 ## Preset
 
 Seven steps, 0 fastest to 6 slowest.
