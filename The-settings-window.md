@@ -114,6 +114,36 @@ Its source curve belongs to the card, its tone mapping to the screen, and three
 of its switches decide what the recorder, the screenshots and the virtual camera
 write. A subject that reaches across four tabs is a subject.
 
+### Inside the Picture tab
+
+It is the fullest tab by a distance, so its sections are ordered rather than
+merely listed: **first what makes the picture correct, then what makes it
+pretty.**
+
+| | |
+|---|---|
+| Scaling | filter, sharpening, aspect ratio, rotation, line doubling |
+| Native pixel grid | undoing the card's fixed sampling rate |
+| Fields | deinterlacing and field order |
+| Crop | |
+| Composite filter | |
+| Colour | range and matrix |
+| Picture controls | brightness, contrast, saturation, hue |
+| Cathode ray tube | scanlines and mask |
+
+The two ends are the reason for everything between them. The composite filter
+recovers what the transmission spoiled; the CRT section deliberately lays
+something back on top that was never in the signal. Side by side they read as
+two matters of taste, and one of them is not.
+
+Three things moved to arrive there. **Deinterlacing and the crop came up**,
+because they are what somebody reaches for on a source they have just plugged
+in, and both used to sit below the composite filter — the longest section on the
+page. **Aspect ratio and rotation moved into Scaling**, which is where they
+belong: they had no heading of their own and so fell under *Cathode ray tube* by
+accident, making two settings that reach every recording and screenshot look
+like nostalgia.
+
 ### Tab persistence
 
 Which tab is open is state ImGui keeps **per context**, and the settings are
