@@ -127,8 +127,10 @@ for candidates to differ on — on a black screen every standard measures the sa
 zero.
 
 From a wrong standard to a confirmed right one, measured against a GameCube at
-60 Hz: **6.3 seconds**, of which 3.1 is the single measurement that confirms the
-result.
+60 Hz: **1.7 to 2.4 seconds**, where the same sequence used to take 6.3. The
+lock costs a third of a second; the rest is the colour round, which now measures
+each candidate only until its reading stops climbing instead of giving all of
+them the window the slowest one needs.
 
 The details — every threshold, what each one is worth, and the measurements
 behind them — are on their own page:

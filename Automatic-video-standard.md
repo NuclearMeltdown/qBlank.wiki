@@ -175,10 +175,10 @@ patience of the preferred places falls away, and the deadline is shortened
 retroactively, on each tick, once starvation becomes provable.
 
 That "retroactively" matters. The first version of this decided starvation once,
-at the moment the candidate was set — when the frame age is by definition still
-short — so it evaluated false and the full window was granted anyway. On 31.08.
-at 02:43:39 PAL B was given its whole preferred window although no frame had
-arrived for seven seconds.
+at the moment the candidate was set — when nothing has yet been missing
+long enough to count — so it evaluated false and the full window was granted
+anyway. On 31.08. at 02:43:39 PAL B was given its whole preferred window
+although no frame had arrived for seven seconds.
 
 ## Stage two: the colour round
 
@@ -664,8 +664,9 @@ That run predates the two passes. In it, PAL B — the wrong candidate — was
 discarded after 1.27 s; in the fast pass it gets 0.6, and every further wrong
 candidate the same.
 
-The colour measurement at the end is untouched by any of it and remains the
-larger half of the total. That is deliberate rather than overlooked: it runs at
+The colour measurement at the end is untouched by any of it — the adaptive
+settle above shortened the round, not this. That is deliberate rather than
+overlooked: it runs at
 the **background** cadence, ten frames at every eighth, and what it decides is
 whether a live picture is grey. Ten frames spread across eighty are a sample of
 the scene; three consecutive frames are one moment of it. The round can afford
