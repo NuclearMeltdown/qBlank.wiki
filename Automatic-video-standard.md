@@ -259,17 +259,58 @@ differing only in the 7.5 IRE setup pedestal, which is a brightness property
 this measurement does not look at. That drops the round from five candidates to
 four. At 625 lines nothing collides.
 
-Between candidates the card gets `kColourSettleSeconds` (0.5 s) for its chroma
+Between candidates the card gets `kColourSettleSeconds` (0.10 s) for its chroma
 PLL, and the measurement is reset **at the end of that window** rather than at
 the start. Reset at the start and the switching moment is measured with the
 candidate: reproduced on 30.08. by setting the window to zero, PAL N read 0.047
 and 0.064 instead of 0.012 to 0.021, and SECAM B's darks read 0.246 instead of
 0.271 to 0.410 — every candidate smeared towards its predecessor.
 
+### A candidate is measured until it stops rising
+
+That deadline used to be 0.5 s and used to be the whole wait. It is now only the
+floor, because a deadline is the wrong instrument here — measured on 31.08.,
+0.15 s was plenty for three of the four 525-line standards and nowhere near
+enough for the fourth:
+
+| Candidate | 0.5 s deadline | 0.15 s, three runs |
+|---|---|---|
+| NTSC M | 0.018 | 0.017 / 0.017 / 0.017 |
+| PAL M | 0.023 | 0.023 / 0.023 / 0.024 |
+| NTSC 4.43 | 0.065 | 0.065 / 0.065 / 0.065 |
+| **PAL 60**, on the return | **0.119** | **0.000 / 0.047 / 0.095** |
+
+Three standards identical to the thousandth, one broken — and broken *upwards*
+with the delay, reading 0.000, 0.047 and 0.095 at 0.276, 0.327 and 0.393 s after
+the switch. That is not scatter, it is a settling curve, and it has a reason:
+the PAL burst alternates phase line by line, and the ident that recovers it
+needs more lines than NTSC's fixed phase. Twice in three runs the round
+**discarded itself** over the result, because a return reading taken too early
+no longer matched the opening one and the scene-change guard fired.
+
+A shared deadline therefore always pays for the slowest standard, and every
+other candidate pays with it. But the decoder announces when it is ready: while
+it is locking, the reading climbs; once locked, it stands. So the round asks
+that instead. Each candidate is measured in windows of
+`kChromaFramesWantedDense` (3) frames, and the first window that is **not
+higher** than the one before it is the one that counts.
+
+Directional, not merely similar, and that is the point: a moving picture wanders
+in both directions and is done at its first window that did not rise, while a
+locking decoder can only come from below. `kColourStableGiveUpSeconds` (1.2 s)
+ends a candidate that never settles, takes its last reading as the best one
+available, and says in the log that it did.
+
+Fourteen rounds across three builds gave every number identical to the 0.5 s
+reference, with no rejected comparison. **0.33 s per standard**, and 0.56 s for
+PAL 60 where it takes a third window — the one candidate that needs the time
+gets it, and only it pays.
+
 ### Deciding
 
-A full round, forced on a live picture on 31.08. at 05:43 and finishing in
-3.3 s:
+A full round, forced on a live picture on 31.08. at 05:43. It took 3.3 s then;
+the same round takes 1.7 s since the change described above, with the same
+numbers:
 
 | Candidate | Colour | Dark regions |
 |---|---|---|
@@ -545,8 +586,16 @@ and before that, from a lost lock, 11.6 s.
 
 That run predates the two passes. In it, PAL B — the wrong candidate — was
 discarded after 1.27 s; in the fast pass it gets 0.6, and every further wrong
-candidate the same. The colour measurement at the end is untouched by any of
-this and remains the larger half of the total.
+candidate the same.
+
+The colour measurement at the end is untouched by any of it and remains the
+larger half of the total. That is deliberate rather than overlooked: it runs at
+the **background** cadence, ten frames at every eighth, and what it decides is
+whether a live picture is grey. Ten frames spread across eighty are a sample of
+the scene; three consecutive frames are one moment of it. The round can afford
+three because a wrong reading there costs one more window and nothing else,
+while here it would be the whole answer. The dense cadence is switched on for a
+search started by hand and for the round itself — not for this.
 
 ## Limits
 

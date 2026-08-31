@@ -75,6 +75,13 @@ reason, over the picture for five seconds, whichever of its exits it took. The
 automatic search reports with a toast and only when something changed; a key
 that was pressed on purpose gets an answer either way.
 
+On a source that is already locked it takes **under two seconds** end to end,
+measured on a GameCube through a PEXHDCAP60L, and the standards visibly step
+past one another while it runs. It cost 6.0 s until 31.08., of which 2.7 s were
+spent before the first switch even happened — see
+[Automatic video standard](Automatic-video-standard) for what each half of that
+was and what replaced it.
+
 Modifiers must match **exactly** — `HotkeyBinding::Matches()` compares all three,
 so F9 and Shift+F9 are different bindings rather than one swallowing the other.
 
