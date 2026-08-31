@@ -179,6 +179,56 @@ the refusal above exists for. Sending the measurement straight into its own guar
 would achieve nothing but a refusal in the log. **F8** is there for when there is
 a real picture to measure.
 
+### Unless it is remembered per size
+
+*Remember per picture size*, `cropPerFormat`, off by default.
+
+One console can deliver two sizes. A PAL GameCube gives 720×576 at 50 Hz and
+720×480 in 60 Hz mode, and each has its own border. Resetting is right when the
+crop has stopped meaning anything, but it is the wrong answer to a source that
+keeps coming back to a size it has been set up for once already — and so is
+keeping two profiles for one console.
+
+Ticked, each size keeps its own four numbers:
+
+```cpp
+struct CropForFormat {
+  int width, height;
+  int left, right, top, bottom;
+};
+```
+
+On a format change the current crop is written to the entry for the size being
+left, and if there is an entry for the size arriving it is put in place, with a
+notice saying so instead of the reset one. If there is none, the reset happens
+as before — an unknown size has no border on record, and a crop from a different
+one is exactly what must not be carried over.
+
+Two details are worth stating, because both are places where a simpler version
+misbehaves:
+
+- **A crop of zero is stored as no entry at all**, and an existing entry is
+  removed when its crop is cleared. Otherwise "reset it and it stays reset" and
+  "reset it and it comes back" would be two different things depending on which
+  order the sizes had been seen in.
+- **The entry for the current size is kept up to date every frame**, not at the
+  moment of editing. There are six ways to change a crop — four drag fields, the
+  frame on the picture, Detect, the reset button, the menu item — and hooking
+  each one means a seventh can be forgotten. Four integer comparisons per frame
+  cannot be.
+
+At the first format of a session the stored entry wins, because the plain crop
+fields belong to whatever size CapView was last showing, which is not
+necessarily the one it starts on.
+
+The settings show what is on record, under the checkbox:
+
+> Stored for: 720x480, 720x576
+
+The list is per profile and goes in the config file with everything else. Unticking
+the box leaves it there, so turning the feature off and on again does not cost
+what was measured.
+
 ## Line doubling
 
 For 240p and 288p sources that arrive half as tall as they should. `gLineDouble`

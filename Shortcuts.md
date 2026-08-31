@@ -70,6 +70,11 @@ each other because they are the same kind of command: a measurement on the
 picture in front of you, triggered because you can see something the automation
 does not measure. Both need a real picture; neither decides anything on black.
 
+A search started this way also **says what it found** — the standard and the
+reason, over the picture for five seconds, whichever of its exits it took. The
+automatic search reports with a toast and only when something changed; a key
+that was pressed on purpose gets an answer either way.
+
 Modifiers must match **exactly** — `HotkeyBinding::Matches()` compares all three,
 so F9 and Shift+F9 are different bindings rather than one swallowing the other.
 

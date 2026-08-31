@@ -112,6 +112,56 @@ to 0.2 s of polling wait, the worst case of that kind is around 0.83 s, and
 
 If those log values start approaching 1.25 s, the deadline belongs back at 1.5.
 
+### Two passes
+
+That deadline covers every lock ever measured here, including one from a source
+that is still booting. For the candidate that turns out to be the answer, that
+is right. For the other seven it is waste: **a standard with the wrong line
+count never locks at all — it only sits out the deadline.** Eight candidates at
+1.25 s is ten seconds, of which nine go to standards that were disproved in
+their first tenth of a second.
+
+So the list is walked twice. The first pass gives every candidate
+`kStandardFastSeconds` (**0.6 s**) and accepts that it may miss a slow lock; if
+it finds nothing, the second pass walks the same list with the full deadline.
+Nothing is ever discarded for good — what the fast pass leaves behind, the
+patient one picks up — and the worst case grows only by the length of the fast
+pass, 4.8 s.
+
+The 0.6 s comes out of the same series of measurements as the deadline above.
+Six real locks:
+
+| Source | Lock |
+|---|---|
+| Freshly switched on, still booting | 0.78 / 0.72 / 0.76 s |
+| Signal already present | 0.30 / 0.39 / 0.55 s |
+| After a lost lock | 0.73 s |
+
+The line between those two groups is not an accident of the card. What makes the
+difference is whether **the source itself** is stable yet. 0.6 s sits above the
+slowest measurement on a present signal (0.55) and below the fastest on a
+booting one (0.72), which is exactly the right place: a source that is not
+delivering yet loses the fast pass regardless — at that moment the *correct*
+standard does not lock either, whether you give it 0.6 or 1.25 s — and it is
+caught by the second pass. What the fast pass is there to win is the commonest
+case of all, a running console switched between 50 and 60 Hz.
+
+Between the two passes there is **no back-off and no parking**. Both of those
+belong at the end of the *search*, not in its middle: the pause is the answer to
+"there is nothing here", and after a fast pass that is not yet established.
+
+The log says which pass discarded what, and it says it for the first two rounds
+only — which are now precisely the fast one and the patient one:
+
+```
+Videonorm: PAL B nach 0.61 s ohne Lock verworfen (schneller Durchgang)
+Videonorm: schneller Durchgang ohne Lock (4 Normen zu je 0.60 s), zweiter Durchgang mit 1.25 s
+```
+
+Their comparison is the check on the constant. A standard that fails the fast
+pass and locks in the patient one says 0.6 s is cut too fine; sources with a
+present signal landing regularly in the second pass say the same.
+
 ### Starvation is not evidence
 
 A standard with the wrong line count delivers **no frames at all** into a graph
@@ -323,8 +373,16 @@ line names the reason, of which there are three:
 | *Triggered by hand* | F7, with nothing measurably wrong |
 
 In stage one there is only one possible reason — the card does not lock on the
-standard that is set — so the counter is the whole of the information: which
-candidate of how many is being tried.
+standard that is set — so the counter carries most of the information: which
+candidate of how many is being tried. The second line names **which of the two
+passes** is running, with its deadline:
+
+> **Scanning video standard: PAL B (1/4)**
+> Card does not lock — second pass, 1.25 s per standard
+
+That is not a detail for the watcher. The same standard name comes round a
+second time, and without the line it looks as though the search is going in
+circles.
 
 **The colour round counts steps, not standards.** Its candidate list carries the
 starting standard twice, once at the front and once at the end, so that the last
@@ -372,6 +430,51 @@ it. A deadline expires on its own.
 runs that reset, and a graph rebuild is exactly what tends to happen in the
 second after the key is pressed.
 
+### And it says what it found
+
+A search started by hand owes an answer. It shows how it is searching, and when
+it stops it puts the result in the same place for
+`kStandardResultSeconds` (**5 s**):
+
+> **Video standard: PAL 60**
+> Corrected by colour — was NTSC 4.43
+
+`App::FinishManualStandardSearch()`. Which exit a search takes is decided far
+away from the key, and none of those places knows whether anybody is waiting on
+it, so the wish is carried as a flag (`standardManualSearch_`) and every exit
+calls the same function. Each says something different:
+
+| How it ended | The second line |
+|---|---|
+| The round changed the standard | *Corrected by colour — was NTSC 4.43* |
+| The round confirmed it | *The colour confirms it — no change* |
+| The measurement alone was enough | *The colour checks out — no change* |
+| The round was void but the reading stood on its own | *The comparison was unusable, but the colour stands on its own — no change* |
+| Nothing to compare against at this line count | *No other standard with 525 lines — no change* |
+| Undecided, and another attempt is coming | *The scene has too little colour — trying again in 3 s* |
+| Undecided after three attempts | *Nothing decides — the source is probably black and white* |
+| Discarded three times over | *The picture moved every time — no reliable comparison* |
+| The picture stayed black past the 30 s deadline | *The picture stayed too dark to compare — no change* |
+| No standard locked at all | *No standard locks — there is probably no signal* |
+
+**The first answer wins.** After that the question is answered, and anything
+later — a retry that decides ten seconds afterwards — belongs to the automatic
+search again, with its toast. Those two never appear together: a toast is a
+notice about something that happened by itself, and showing both would say the
+same thing twice in two places.
+
+The result also steps aside rather than covering anything. It is shown only
+while no search is running, so if the lock is lost inside those five seconds the
+automatic search starts over and takes the overlay back — at which point the
+result is no longer true anyway.
+
+Between the lock and the round there is a stretch where no standard is being
+switched and something is nevertheless happening: the colour is being measured,
+or the round is waiting for a picture with light in it. That stretch has its own
+line — *Checking video standard: PAL 60*, and underneath either *Measuring the
+colour* or *The picture is too dark to compare — waiting*. Without it a search
+started by hand looks finished several seconds before it is.
+
 Three cases are refused, each with a notice rather than silence — a key that
 appears to do nothing looks broken:
 
@@ -404,6 +507,21 @@ case `DetectCrop`'s own sanity guard refuses. Sending the measurement into its
 own guard would be self-defeating. **Detect** is a keystroke away (F8) for when
 there is a real picture to measure.
 
+A console that keeps changing between 50 and 60 Hz then wants its border
+measured twice over, every time. *Remember per picture size* in the image
+settings keeps one crop per source size instead, so the switch that used to
+throw the crop away now puts the other one back. See
+[Cropping and geometry](Cropping-and-geometry).
+
+## The profile can follow the standard
+
+A detected standard can also pick the **profile**. That is a property of the
+profile rather than of the search — it is set in the profiles tab and described
+in [Configuration and profiles](Configuration-and-profiles) — but it is this
+page's second stage that triggers it: the switch happens when the colour round
+has settled, not when the lock comes in, because until then the standard is only
+a line count.
+
 ## What it costs
 
 Measured 31.08.2026, GameCube at 60 Hz, card forced to PAL B beforehand so the
@@ -424,6 +542,11 @@ colour verdict:
 **6.3 seconds**, of which 3.1 is the single colour measurement that confirms the
 result. The run before the last two fixes took 13.0 s for the same sequence,
 and before that, from a lost lock, 11.6 s.
+
+That run predates the two passes. In it, PAL B — the wrong candidate — was
+discarded after 1.27 s; in the fast pass it gets 0.6, and every further wrong
+candidate the same. The colour measurement at the end is untouched by any of
+this and remains the larger half of the total.
 
 ## Limits
 

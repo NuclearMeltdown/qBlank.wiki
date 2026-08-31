@@ -24,6 +24,7 @@ file from an older build always loads.
 ```cpp
 struct Profile {
   std::string name = "Standard";
+  long autoSelectStandard = 0;  // which detected standard means this profile
   CaptureSettings capture;   // device, input, format, video standard
   ImageSettings image;       // scaling, deinterlacing, composite filter, crop, colour
   AudioSettings audio;       // devices, buffer, offset, volume, microphone
@@ -47,6 +48,58 @@ It copies the active profile — which *is* the current state, since settings ta
 effect immediately and are written there — and opens the name prompt with the
 keyboard focus already in the field. `SetKeyboardFocusHere()` fires only on the
 popup's first frame, or it would grab the input again every frame.
+
+### Choosing a profile by itself
+
+`App::UpdateProfileForStandard()`, and one `long` in the profile:
+
+```cpp
+long autoSelectStandard = 0;   // 0 = never
+```
+
+A profile can say which **video standard means me**. Set it in the profiles tab
+under *Choose automatically*, and when the
+[automatic search](Automatic-video-standard) settles on that standard, CapView
+switches to that profile — the PAL console and the NTSC one on the same input,
+each with its own geometry, deinterlacer and colour settings, without picking
+from a menu.
+
+It is stored on the profile and not next to the standard on the source page,
+although it is the same list. There the standard answers *what should the card
+be set to*; here it answers *when am I meant*. That is a statement about the
+profile, and it belongs where the profiles are.
+
+**Compared by group, not by value.** The list offers eight groups — PAL, PAL 60,
+PAL M, PAL N, NTSC, NTSC Japan, NTSC 4.43, SECAM — and the rule matches any
+standard in the same one. PAL B and PAL G differ in the sound carrier, which is
+no part of the picture, and a rule meaning "the PAL console" must not miss
+because the search settled on the other spelling of PAL. The value written to
+the config is still an ordinary standard, so the file format does not grow a
+second vocabulary; only the comparison is by group.
+
+The trigger is **the end of stage two**, not the lock. Until the colour round
+has settled, all that is known is a line count, and 525 lines are five different
+standards in four different groups. `colourCheckedStandard_` is the value that
+says both stages are done; a second member remembers what was last acted on, so
+a standing state becomes a one-time event.
+
+Four things stop a switch, and each of them is a case where switching would be
+wrong rather than merely unwanted:
+
+| Not switched | Why |
+|---|---|
+| While recording, or while the crop tool is open | Both would be interrupted by a graph rebuild |
+| Onto a profile that pins a video standard | It would never search, so its rule could never fire — and a rule that quietly does nothing is worse than no rule |
+| Onto a profile on another device or another crossbar input | The detected standard says nothing about a source that is not the one being watched |
+| When the **active** profile's own rule already matches | The loop guard |
+
+That last one is the one that matters. Two profiles both claiming PAL, without
+it, would hand the detection back and forth forever. With it, a profile that
+already answers to the standard on screen keeps it, and nothing moves. A profile
+chosen by hand stays until the source really changes.
+
+The combo is disabled outright while the profile pins a standard, with the
+reason written under it rather than left to be worked out.
 
 ### Settings that do not apply are not applied
 
