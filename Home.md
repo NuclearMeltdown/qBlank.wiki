@@ -9,6 +9,9 @@ a number appears — a threshold, a window width, a percentage — it came off t
 hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 480i and PAL-60. Where something is untested, the page says so.
 
+> **Arriving from AmaRecTV?** [Coming from AmaRecTV](Coming-from-AmaRecTV) maps
+> each habit onto where it lives here, and says what is deliberately absent.
+
 ## The picture path
 
 | Page | What it covers |
