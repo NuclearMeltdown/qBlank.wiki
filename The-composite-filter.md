@@ -338,6 +338,116 @@ With the carrier assumed wrong — PAL's filter against an NTSC signal or the
 reverse — **removal falls from about 70 % to 34 %** at the middle of the slider.
 That is the reason to care about the Source tab beyond getting a picture at all.
 
+### Why it stays one-dimensional
+
+`DotDemodDelta()` reads along the line and never off it. The obvious next step is
+a vertical comb, and the arithmetic for one is inviting. PAL's subcarrier fits
+**281.78 cycles into a line** of 858 samples, so the fractional part turns the
+pattern **−78.8° from one line to the next** and **−157.6° across a field line
+pair**, while real picture detail at the same frequency does not turn at all.
+Taps of `(−e^−iθ, 2, −e^+iθ)/4` on the demodulated phasor answer a component
+turning ψ per step with `(1 − cos(ψ + θ))/2`, so **θ = 0** rejects the picture
+and keeps the crawl — 96 % of it across a field line pair, none of the detail.
+
+That is the case on paper. It does not survive being measured.
+
+**Isolating the artefact.** Every attempt to compare the two filters inside a
+single frame failed, and the reason is physical: within one frame crawl and real
+detail are both narrowband structure sitting on edges, so no region of the
+picture is a valid control for any other. The time axis separates them cleanly
+where space cannot. Twenty-six frames of a parked kart, every composite control
+off and the deinterlacer on weave: **the mean over the stack is the picture with
+the crawl averaged out of it, and each frame minus that mean is the crawl with
+the picture subtracted out of it.** No control group is needed — the scene
+subtracts itself.
+
+What comes out is the subcarrier and nothing else. It walks **+107° per frame**
+against the predicted +90°, its horizontal spectrum peaks at **0.312–0.344
+cycles/sample** against the carrier's 0.328, and it sits where the colour is:
+**0.90 levels rms on grey**, which is the sensor noise floor, against **2.95 on
+coloured pixels** and **5.96** on the fifth of them where it is strongest.
+Because both estimators are linear, `est(picture + crawl) = est(picture) +
+est(crawl)` exactly, so each can be run on the two separately: what it produces
+on the crawl-free mean is damage by definition, what it takes off the isolated
+crawl is benefit by definition.
+
+**The vertical structure is already gone.** The crawl's line-to-line coherence
+is only **0.44** at `row ± 1` and **0.175** at `row ± 2` — the support theory
+preferred is the one where the pattern has almost no coherent phase left to
+comb. The picture's carrier band, by contrast, holds **0.785 at +3.4°**: detail
+really does refuse to turn, exactly as assumed. The separation the comb needs
+exists; the crawl has simply been scrambled out of reach of it, presumably by
+the card's own comb filter, which leaves the temporal walk intact and the
+vertical relationship not.
+
+Damage in levels rms on the crawl-free picture, all four estimators scaled to
+remove the same 20 % of the isolated crawl:
+
+| estimator | most it can take | damage at 20 % taken | fields 1 px out | 2 px |
+|---|---|---|---|---|
+| horizontal only, as shipped | 48.1 % | 0.558 | 0.556 | 0.555 |
+| vertical comb, same field, `row ± 2` | 30.3 % | 0.536 | 0.540 | 0.537 |
+| vertical comb, other field, `row ± 1` | 33.4 % | **0.372** | 0.760 | 0.834 |
+| five tap, both supports | 39.4 % | 0.389 | 0.541 | 0.569 |
+
+**The whole benefit sits on one tap, and it is the tap that cannot be paid for.**
+The same-field comb comes out at 0.536 against the shipped filter's 0.558 —
+a 4 % difference, and it gives up a third of the removal ceiling to get it. Only
+`row ± 1` is genuinely better, by a third. But this pass runs in source geometry,
+[before the deinterlacer](#why-this-pass-runs-first), so `row ± 1` is the *other
+field*, a fiftieth of a second away. Every figure above was measured on a parked
+kart, where that costs nothing. Put the two fields out of step the way motion
+does — shift the odd lines of the crawl-free picture and re-measure, which leaves
+the same-field and horizontal filters untouched by construction — and the
+cross-field comb goes from the best of the four to **worse than the filter it was
+meant to replace**, 0.760 at one pixel and 0.834 at two.
+
+Which closes it, because of where the demodulator sits in the pipeline. On
+content that stands still the [four-frame average](#the-temporal-half-four-frame-averaging)
+has the crawl already and reports as much through `handled`; the demodulator only
+matters on content that moves. **The vertical comb helps only where it is not
+needed and inverts exactly where it is.** The five-tap compromise lands back on
+the shipped filter's number under motion, which is the same statement with the
+arithmetic averaged out.
+
+### Four controls that had to be thrown away
+
+Recorded because each was convincing before it broke, and the same traps are
+waiting for anyone who tries this again on a single frame.
+
+**Static HUD against moving scenery.** Meant to compare filtered and unfiltered
+content in one picture. HUD text is synthetic-sharp, so it carries more carrier
+band energy than scenery whatever any filter does to it — it measures content
+sharpness, not filter effectiveness.
+
+**Colour regions against the grey road.** The road has no chroma and therefore no
+crawl, so the energy the filter removes from colour and does not remove from road
+looked like a clean benefit figure. Scanning the assumed carrier period from 2.75
+to 3.35 samples gave a **monotonic 4.12 down to 3.77 with no peak at the real
+3.045** — a carrier-specific measurement must peak at the carrier. It was
+measuring that grass has more texture than tarmac.
+
+**Spectral shape, colour tiles over road tiles.** Normalising each spectrum by its
+own total was supposed to remove that. But the road holds **0.03 % of its energy
+at fx = 0.344 against 1.22 % at 0.156**, so dividing by it inflates every ratio in
+the top half of the band to somewhere between 3 and 19, uniformly and
+meaninglessly.
+
+**The line-to-line angle.** The last one standing, and the best of them: an angle
+does not care how much energy there is, and grey came out near 0° against colour
+at +90°, stable across every region of the picture. It reproduces at a
+**deliberately wrong carrier period of 2.40** — grey +8.0°, colour +109.4°. Both
+figures are the same fixed 0.75 sample per line in pixel terms, which is the
+diagonal of the kerb and the treeline, not the subcarrier.
+
+A fifth trap belongs with them, in the method that finally worked. The movement
+mask that decides which pixels are static must be built on the residual **blurred
+with its sign**, not on the blurred absolute value: dense crawl raises a blurred
+magnitude enough to be read as movement, so the mask throws out precisely the
+coloured edges the crawl lives on. That version reported the crawl at 0.937
+levels rms with a featureless spectrum, which is the noise floor of the quiet
+regions that survived it.
+
 ## The two halves have to be told about each other
 
 ```hlsl
