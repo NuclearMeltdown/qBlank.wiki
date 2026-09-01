@@ -80,10 +80,17 @@ to test whether a driver at least carries the crossbar as
 `PROPSETID_VIDCAP_CROSSBAR` on the filter; this one does not, and the Source tab
 says so plainly: *this card has no switchable inputs*.
 
-So the Source tab asks. **Cable in use** offers Automatic, Composite, S-Video
-and Component / RGB, and each entry in the list describes the plug rather than
-the standard, because the person who needs the question answered is the one
-holding a cable they cannot name:
+So the Source tab asks. **Input** offers Automatic, Composite, S-Video,
+Component / RGB and Digital — one list, not two. Whether the source is analogue
+and which cable carries it are two questions on paper, but saying *composite*
+already says *analogue*, and nobody has ever wanted to answer them separately.
+They are still stored separately, in `signalKind` and `connector`, so profiles
+written before the two were merged keep working; `SignalInputIndex()` and
+`SignalInputApply()` in `config.cpp` translate between the pair and the single
+list.
+
+Each entry describes the plug rather than the standard, because the person who
+needs the question answered is the one holding a cable they cannot name:
 
 | Setting | What the plug looks like |
 |---|---|
@@ -125,6 +132,16 @@ composite, and the Picture tab hides the same four. Both are needed: hiding a
 control without neutralising the value leaves a saved setting acting where
 nothing can turn it off any more, which is a rule this codebase keeps running
 into.
+
+The two that stay change what they say about themselves. The section is headed
+*Composite filter* on composite and *Noise* everywhere else, and the help behind
+the four-frame average, *Avoid ghosting* and *Follow the movement* is written
+twice: once about the subcarrier, once about noise alone. The code is identical
+either way — averaging four frames cancels the carrier, whose phase walks a
+four-frame sequence, *and* averages the noise out, and only the second half is
+left when there is no carrier. Leaving the composite wording in place made the
+remaining controls read as a dot-crawl filter with pieces missing, which is what
+they are not.
 
 And `VerifyStandardColour()` returns immediately on component. That routine sets
 four standards in turn and keeps the one under which the picture shows colour —

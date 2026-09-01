@@ -31,8 +31,9 @@ consequences of the one shared wire; S-Video and component do not have it, so on
 those inputs the three are hidden and their stored values cleared rather than
 offered as a trade of sharpness for nothing. Noise is the exception — every
 analogue chain picks it up — so the four-frame average and Follow the movement
-stay wherever the source is analogue. Which cable is in use cannot be read off
-most cards and is therefore asked; see
+stay wherever the source is analogue, under the heading *Noise* and with the
+carrier half of their explanation dropped. Which cable is in use cannot be read
+off most cards and is therefore asked; see
 [Source and signal](Source-and-signal#which-cable-is-in-use).
 
 ## Why this pass runs first
