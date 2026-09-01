@@ -69,6 +69,82 @@ media type changing*, so every measured verdict — colour range, interlace,
 content bounds — is thrown away at that point via
 `VideoRenderer::ResetAnalysis()`. Nothing about the old signal is still true.
 
+## Which cable is in use
+
+The crossbar above answers this where it exists. It frequently does not: the
+card CapView is developed against, a StarTech PEXHDCAP60L on the SA7160 chipset,
+exposes no `IAMCrossbar` at all. Its input selector — HDMI, DVI-D, VGA,
+component, composite, SDI — is in the vendor's own property page, behind a
+private KS property set with no documented shape. `capview_probe inputs` exists
+to test whether a driver at least carries the crossbar as
+`PROPSETID_VIDCAP_CROSSBAR` on the filter; this one does not, and the Source tab
+says so plainly: *this card has no switchable inputs*.
+
+So the Source tab asks. **Cable in use** offers Automatic, Composite, S-Video
+and Component / RGB, and each entry in the list describes the plug rather than
+the standard, because the person who needs the question answered is the one
+holding a cable they cannot name:
+
+| Setting | What the plug looks like |
+|---|---|
+| **Composite** | a single yellow RCA, usually beside a red and a white one for sound |
+| **S-Video** | a round black plug with four pins, about as thick as a finger — an old PS/2 mouse connector |
+| **Component / RGB** | three RCAs in green, blue and red, often marked Y, Pb, Pr, plus red and white for sound, so five in all. The blue VGA plug belongs here too |
+
+Automatic reads the crossbar's `physicalType` where there is one — `SVideo`
+becomes S-Video, `YRYBY` and `RGB` become component — and otherwise assumes
+composite. `SCART` deliberately resolves to nothing: the same connector carries
+composite on one cable and RGB on another, and the physical type does not say
+which one is plugged in. Composite is the right thing to assume when nothing is
+known, because it is the setting that shows every control; guessing it on a
+cleaner input costs a few sliders too many and never costs a picture.
+
+### What hangs on the answer
+
+Not cosmetics. Four of the picture controls exist only because composite shares
+one wire between brightness and colour:
+
+| Control | Composite | S-Video | Component |
+|---|---|---|---|
+| Colour shimmer, Only where needed | yes | no | no |
+| Dot crawl (demodulator) | yes | no | no |
+| Restore bandwidth | yes | no | no |
+| Four-frame average | yes | yes | yes |
+| Follow the movement | yes | yes | yes |
+| Colour round of the standard search | yes | yes | no |
+
+S-Video puts luma and chroma on separate wires, so neither can leak into the
+other: dot crawl and rainbow shimmer cannot occur, and the rolloff those filters
+correct is a consequence of squeezing both into one band. Component goes
+further — Y, Pb and Pr are baseband on three wires and there is no subcarrier
+anywhere in the signal.
+
+Two things follow. `App::EffectiveImage()` zeroes `chromaSoft`,
+`adaptiveChroma`, `dotNotch` and `bandwidthRestore` on anything that is not
+composite, and the Picture tab hides the same four. Both are needed: hiding a
+control without neutralising the value leaves a saved setting acting where
+nothing can turn it off any more, which is a rule this codebase keeps running
+into.
+
+And `VerifyStandardColour()` returns immediately on component. That routine sets
+four standards in turn and keeps the one under which the picture shows colour —
+it is a question about subcarriers, and component has no subcarrier, so all four
+candidates would measure the same colour. Running it would mean a visible walk
+through three wrong standards that returns nothing. The standard it is currently
+on is marked as checked so nothing asks again, and a manual search gets its
+answer there instead of waiting for one that would never come. The rest of the
+search is untouched: 50 against 60 Hz and 576 against 480 lines are decided by
+the decoder's lock, and the lock works the same on component.
+
+### Untested
+
+Every analogue measurement in this wiki was taken over composite, from a PAL
+SNES and from a GameCube. S-Video and component have not been run through
+CapView at all. The direction of the uncertainty is worth stating: choosing them
+only ever *removes* processing, so nothing gets applied that the signal did not
+ask for — but that the result is correct follows from how the signals are
+defined, not from anything measured here.
+
 ## The analogue video standard
 
 Cards with an analogue decoder expose `IAMAnalogVideoDecoder`.
