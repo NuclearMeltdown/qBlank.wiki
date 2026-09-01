@@ -19,7 +19,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 | [Colour range and matrix](Colour-range-and-matrix) | Why the range is measured from the pixels rather than read from the format |
 | [Signal detection](Signal-detection) | Telling snow from a scene cut, and the empty state |
 | [Deinterlacing](Deinterlacing) | How interlace is detected, and what the five modes actually do |
-| [The composite filter](The-composite-filter) | Dot crawl, rainbow shimmer, and the two halves that remove them |
+| [The composite filter](The-composite-filter) | Dot crawl, rainbow shimmer, noise and the rolled-off top end, and the five filters that address them |
 | [Cropping and geometry](Cropping-and-geometry) | Automatic border detection, rotation, line doubling, aspect |
 | [Scaling and sharpening](Scaling-and-sharpening) | The five scalers and contrast adaptive sharpening |
 | [High dynamic range](High-dynamic-range) | PQ, HLG, tone mapping, and what each output writes |

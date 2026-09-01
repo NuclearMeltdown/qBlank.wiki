@@ -13,12 +13,15 @@ frames is largest.*
 
 A composite signal carries colour and brightness on one wire, and the two leak
 into each other. That crosstalk shows up as two different artefacts, and they
-need two different treatments because they live in two different places:
+need two different treatments because they live in two different places. The wire
+adds two more defects that are not crosstalk at all:
 
-| Artefact | What it is | Where it lives |
-|---|---|---|
-| **Rainbow shimmer** | dense brightness detail the decoder mistook for colour | the chroma |
-| **Dot crawl** | the colour subcarrier leaking into brightness | the luma |
+| Artefact | What it is | Where it lives | Control |
+|---|---|---|---|
+| **Rainbow shimmer** | dense brightness detail the decoder mistook for colour | the chroma | Colour shimmer, Only where needed |
+| **Dot crawl** | the colour subcarrier leaking into brightness | the luma | Four-frame average, Dot crawl |
+| **Noise** | everything an analogue chain picks up | both | Follow the movement |
+| **Rolled-off top end** | the band the encoder and decoder taper towards the subcarrier | the luma | Restore bandwidth |
 
 Blurring the chroma removes the first and does nothing at all for the second.
 
@@ -357,15 +360,278 @@ handles only the rest:
 - **Still picture** — the average does it all, at no cost in sharpness.
 - **Moving picture** — the average steps back and the demodulator takes over.
 
+`(1 - handled)` is then the share of the picture that is moving, and everything
+added in 3.3 is scaled by it or gated on it. The three filters below are
+complements of the two above by construction, not by tuning.
+
+## Follow the movement: `MotionCompDelta()`
+
+The four-frame average only runs where the picture stands still, so in a running
+game most of the screen gets no temporal filtering at all and keeps every bit of
+the noise the analogue chain put on it. Averaging **along** the movement instead
+of across it fixes that.
+
+### What it cannot do, and why that is a result
+
+It cannot remove dot crawl. This is worth writing out because it looks like it
+should, and because "motion-compensated dot crawl removal" is the obvious thing
+to try next.
+
+The crawl is fixed to the **raster**, not to the picture. At sample `x` it
+carries phase `w*x + phi_f`, where `phi_f` walks the four-frame sequence, and the
+four terms sum to zero — that is the whole mechanism the co-located average runs
+on. Fetch frame `f` from `x - d_f` instead and the phase becomes
+`w*x - w*d_f + phi_f`, so the sum turns into
+
+```
+sum over f of exp(i * (phi_f - w * d_f))
+```
+
+With a constant velocity `d_f = f*v` that is a geometric series with ratio
+`exp(i * (pi/2 - w*v))`. Four terms of a geometric series vanish only when the
+ratio is a fourth root of unity other than one, which here means `v` must be a
+multiple of a quarter of the carrier period: about **0.76 samples per frame on
+PAL, 0.94 on NTSC**. At every other speed motion compensation destroys the
+cancellation the average exists for, and at exactly a quarter period it lines all
+four frames up in phase and removes nothing at all.
+
+So the two jobs are kept apart rather than merged. The co-located average keeps
+the crawl exactly as before; this filter is band-limited to stay out of its way,
+and what it removes is noise — which is the same defect in every colour system,
+and the reason this one control needs no per-standard thought at all.
+
+It pays a second time, indirectly. The demodulator works out how much pattern is
+present from the pixels in front of it, and noise is what makes that estimate
+wrong. A cleaner line means a better estimate means less of the picture taken
+away along with the pattern.
+
+### Staying out of the crawl's way
+
+Every window in this filter — the match patches and the correction — is a box of
+exactly `gCarrierPeriod` samples, weighting the edge taps by the fraction of them
+the window covers. A box of exactly one carrier period puts its first null
+precisely on the carrier, for every standard, without a table. Rounding the width
+to an integer would put the null at a third of the sampling rate: right on PAL,
+where the period is 3.04 samples, and wrong on NTSC, where it is 3.77.
+
+### The search
+
+Horizontal only, by a three-step logarithmic search over ±7 samples, on three
+box-filtered luma points spaced four apart. Only the nearest frame is searched;
+the two behind it are taken as the same velocity carried on.
+
+Both candidates of a step are measured against the same starting point rather
+than against each other. Taking the first improvement and stepping off it turns
+the search into a greedy walk that can wander away from the minimum it was
+closing in on.
+
+### Three checks, and why each one is there
+
+The first version of this filter put artefacts into moving picture, which is the
+only place it runs. All three of the following were added in response, and the
+third is the one that makes the difference:
+
+**Each frame is verified separately.** The shift is measured between this frame
+and the last, and carried on as `f*d` for the two behind it. On an interlaced
+source the third frame back is a tenth of a second old; an object that turns,
+stops, accelerates, or is passed in front of by another one is not where `f*d`
+says it is. Taken on trust, that arrives as half the output pixel fetched from
+somewhere else entirely — a trailing ghost. So each of the three is asked with its
+own cost function whether the shift explains it, and contributes only as much as
+it agrees:
+
+```hlsl
+float3 w;
+w.x = saturate(1.0 - cost / kMatchGiveUp);
+w.y = saturate(1.0 - MatchCost(cur, x, row, 2 * d, 2, width) / kMatchGiveUp);
+w.z = saturate(1.0 - MatchCost(cur, x, row, 3 * d, 3, width) / kMatchGiveUp);
+```
+
+That one change settles three failure modes at once. Acceleration drops the far
+frames and keeps the near one. Vertical or diagonal movement has no horizontal
+shift that fits any frame, so all three drop — the honest answer, since a
+horizontal search cannot follow it. An edge uncovering background drops whichever
+frames were still covered, because there no shift can be right: the pixel was not
+in them.
+
+**A margin against standing still** (`kMatchMargin = 0.005`). The search always
+returns something, and on a picture that only shivers with noise the something is
+noise: the smallest of seven noisy numbers sits about a third of the noise below
+the honest one, every time. Following that lines the noise up and averages it
+*into* the picture instead of out of it.
+
+**A hard cap on the correction** (`kMotionClamp = 0.06` per channel). The filter
+exists to take noise off a moving picture, and noise is small. A correction
+larger than the cap is not noise but a mismatch, and every test above can still
+be fooled by the right piece of picture. This is the line that decides what being
+fooled costs: held small it is invisible, let through whole it is a ghost.
+
+## Restore bandwidth: `BandwidthRestore()`
+
+Composite carries brightness up to where the subcarrier sits, and no encoder or
+decoder has a brick wall there — both taper towards it, and the decoder's chroma
+trap takes the rest. That taper is the softness a composite picture has and a
+component one does not, and because its shape follows the carrier it can be undone
+with a filter built from the carrier.
+
+This is **not** the sharpening on the Scaling section. That one runs after
+scaling, on whatever size the window happens to be, and raises the contrast of
+edges that are already there. This one runs in the source's own samples with a
+kernel derived from the standard, and lifts a band of frequencies the chain
+actually attenuated.
+
+### Boxes were wrong, and the reasoning sounded complete
+
+The band is picked out by the difference of two windows, one a carrier period
+wide and one two. It was written with **boxes** first, on the argument that a box
+of exactly one carrier period has a null exactly on the carrier — so the filter
+could not possibly amplify the dot crawl, the one thing it must never do sitting
+downstream of two filters whose whole job is removing it.
+
+The argument is valid and the conclusion is false, because **dot crawl is not a
+line at the carrier**. It is the chroma band leaking into brightness, and that
+band is a good megahertz wide on either side. A box is zero only at the point.
+Measured on PAL, where the lower chroma edge sits at 0.71 of the carrier:
+
+| At 0.71 × carrier | Response |
+|---|---|
+| difference of two **boxes** | **1.13** |
+| difference of two **triangles** | **0.24** |
+
+The box version was more than doubling exactly what the two filters upstream had
+just spent their effort removing. On the upper sideband its gain went negative,
+which deforms the pattern on top of amplifying it.
+
+### Triangles
+
+A triangle is a box convolved with itself, so its response is a squared sinc: the
+same null on the carrier a box of that width has, but a null of **second order**
+and with no sidelobe anywhere near it. The stopband becomes a region instead of a
+point — everything from 0.8 of the carrier upward is under **0.02**.
+
+```hlsl
+float slopeA = 1.0 / width;   // a triangle reaching one carrier period each way
+float slopeB = 0.5 / width;   // and one reaching two
+float wa = max(0.0, 1.0 - t * slopeA);
+float wb = max(0.0, 1.0 - t * slopeB);
+```
+
+The second-order null is also what makes this the most standard-tolerant filter
+on the page. Near its centre a squared sinc is quartic, so even a carrier figure
+4 % wrong — SECAM's worse case, below — still leaks under a fifth of a percent.
+
+The peak of the band sits at about 0.4 of the carrier, near 1.8 MHz on PAL and
+1.4 on NTSC, where the difference of the two triangles reaches 0.52 of the
+signal. The slider's gain of 2.4 puts its top end a little past double.
+
+### The part no fixed filter can do
+
+The band composite rolled off **is** the band its colour crosstalk lives in. That
+is not a flaw in any particular kernel; it is what putting colour on a brightness
+carrier means, and no linear filter gets round it.
+
+So the pass asks what is actually there. Where the line carries energy at the
+carrier's own frequency, detail and crawl are indistinguishable and lifting is a
+coin toss played against two filters upstream — so it does not lift. Where it does
+not, the softness is genuinely rolloff and gets its full lift back.
+
+```hlsl
+add *= 1.0 - carrier;
+```
+
+This costs nothing in the case it is for: a soft edge is soft *precisely* because
+it has little at the carrier. That is the same statement twice.
+
+The overshoot limiter is unchanged — a quarter of the local excursion, measured
+over the narrow window only. Over the wide one it would find the contrast of half
+a picture element away and stop limiting anything.
+
+## Only where needed: `CarrierEnergy()`
+
+The chroma blur above was unconditional at every setting, and unconditional is
+wrong: composite colour is low-bandwidth, but it is not fictional. Blurring
+colour that the decoder got right is pure loss.
+
+`CarrierEnergy()` measures how much of the brightness right here sits at the
+subcarrier's own frequency — which is the thing that turns into false colour. The
+decoder cannot tell dense brightness detail at the carrier from an actual colour;
+it demodulates whatever is there and paints it. That is the rainbow over a
+pinstripe, a dither pattern, a brick wall.
+
+It is the same synchronous detection the demodulator uses, over a shorter window,
+in one pass instead of two: the local mean is subtracted afterwards rather than
+beforehand, using the fact that the sum of `(l - mean) * cos` is the sum of
+`l * cos` minus `mean` times the sum of `cos`. A flat area reads near zero; the
+patterns that produce the rainbow reach several hundredths, so a twelvefold scale
+saturates on exactly the material this is for and leaves plain pictures alone.
+
+```hlsl
+rgb = gAdaptChroma != 0 ? lerp(rgb, soft, carrier) : soft;
+```
+
+Two filters need this reading, so it is computed once in `main()` and handed to
+both. Seventeen taps with a sine and a cosine in each is not something to pay for
+twice.
+
+## One number, every standard
+
+There is **no filter per standard and no table of kernels**. Everything on this
+page is derived, while the shader runs, from a single value in the constant
+buffer:
+
+```cpp
+cb.carrierPeriod = (float)(carrierSamples_ * (double)srcW / 720.0);
+```
+
+`carrierSamples_` is 13.5 MHz over the subcarrier frequency — the BT.601 sampling
+rate over what the standard specifies — and the `srcW / 720` term rescales it to
+whatever width the card is actually delivering, so 720, 704 and 640 all land in
+the right place.
+
+| Standard | Subcarrier | Period at 720 | Figure used |
+|---|---|---|---|
+| PAL B/G/I, PAL 60, NTSC 4.43 | 4.43361875 MHz | 3.045 | exact |
+| NTSC M, NTSC M-J | 3.579545 MHz | 3.771 | exact |
+| PAL M | 3.575611 MHz | 3.775 | 3.579545, 0.11 % off |
+| PAL N | 3.582056 MHz | 3.769 | 3.579545, 0.07 % off |
+| SECAM | 4.250 / 4.40625 MHz | 3.176 / 3.064 | 4.43362, see below |
+
+The two PAL variants are close enough to count with NTSC M: over the nine periods
+the demodulator looks at, 0.11 % comes to a fiftieth of a sample. The three
+filters added in 3.3 are considerably more tolerant than that again, because none
+of them is phase-sensitive — they only need a window null in roughly the right
+place, and a second-order null is flat where it matters.
+
+The figure follows the standard the card is **locked** to, not the one in the
+profile, and it is re-applied whenever a standard settles as well as at capture
+start — a card that re-locks across the two carrier groups on its own would
+otherwise leave the filters 24 % off.
+
 ## SECAM
 
-Not handled. SECAM's colour is frequency modulated on two carriers that alternate
-line by line, so there is no single frequency to demodulate against. The temporal
-half still applies, and still works.
+The demodulator does not handle SECAM, and cannot: its colour is frequency
+modulated on two carriers that alternate line by line — 4.250 MHz for Db and
+4.40625 MHz for Dr — so there is no single frequency to demodulate against.
+
+Everything else applies. The four-frame average is indifferent to how the colour
+got there. The noise filter removes noise, which is the same defect everywhere.
+The bandwidth restore places its null at 4.43362 MHz, which is 0.6 % from Dr and
+4.3 % from Db; a second-order null is flat enough around its centre that even the
+worse of those leaks under a fifth of a percent.
+
+None of this has been measured against a real SECAM source. It is reasoned from
+the standard, and it is stated here as an approximation rather than a result.
 
 ## Where this sits against the state of the art
 
-This is roughly where composite restoration generally stops. The established
-offline filters — TComb, DeDot, LUTDeCrawl, Checkmate — are all temporal and say
-so themselves about moving content. Going further needs motion compensation of
-the QTGMC sort, which is not a real-time proposition.
+The established offline filters — TComb, DeDot, LUTDeCrawl, Checkmate — are all
+temporal and say so themselves about moving content: they clean what stands still
+and hand the rest back. That is where composite restoration generally stops in
+real time, and it is where CapView stopped through 3.2.
+
+3.3 does not move that line for dot crawl, and the algebra above says why it
+cannot: motion compensation and the four-frame cancellation are mutually
+exclusive at every velocity but one. What it does instead is take the *other*
+three defects off moving picture — noise, invented colour and the rolled-off top
+end — none of which is raster-locked, and all of which the offline filters treat
+as somebody else's problem.
