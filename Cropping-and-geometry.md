@@ -79,6 +79,37 @@ Same idea the other way round.
 
 An entirely black frame returns early and says nothing.
 
+### The edge of the signal is not picture
+
+An analogue frame does not stop cleanly at its last line. Measured on a GameCube
+in PAL60 through a PEXHDCAP60L: the bottom line of the 480-line frame is **green
+82 across the full width**, then fourteen black lines, then the picture.
+
+A search for what is not black reads that line as picture. Until 3.6.2 it did:
+the bottom border came out as nothing, and since the line is lit in every column
+it dragged both side edges out to the frame as well — `x 0..718` on a signal
+whose picture ends at 681.
+
+```cpp
+static const int kEdgeNoiseMax = 4;  // how thick the strip may be, in lines
+static const int kEdgeNoiseGap = 8;  // and how much black has to follow it
+```
+
+`SkipEdgeNoise()` walks in from one end of the lit/unlit mask. A strip up to four
+lines thick with at least eight black lines behind it is the signal ending, and
+the search for picture starts on the far side of it. A thicker strip, or one
+joined to the picture, is picture. Both scans use it, from all four sides.
+
+If there is nothing at all behind the strip, the frame holds the signal ending
+and no picture, and it is discarded like an entirely black one. Fades and scene
+changes are full of these, and with the union below taking five frames, one of
+them was enough to put the edge back on the last line — which is why the same
+signal would crop correctly for a while and then stop.
+
+The rows dropped this way have already voted in `columnHits_`. Rather than scan
+the picture a second time, which this analysis cannot afford, those few lines
+are read again and subtracted.
+
 ### Accumulated as a union
 
 ```cpp
