@@ -114,6 +114,38 @@ latter is the important one: a crossbar switch puts a different signal on the
 same pins *without the media type changing*, so nothing measured about the old
 signal survives it.
 
+## Thawing it by hand
+
+There is a third case, and no automatic reaches it: an option in the card's own
+driver. Moving a card between full and limited output shifts every black level
+in the picture and leaves the media type exactly as it was, so the frozen
+verdict goes on describing rules that no longer apply.
+
+**Measure again** does it on demand — beside the verdict in *Settings →
+Picture*, in the right-click menu, and on **F6**. It calls
+`ResetRangeAnalysis()`, deliberately not `ResetAnalysis()`: interlacing and the
+picture bounds are measured in the same pass, they depend on nothing outside
+CapView, and discarding them as well would buy a re-detected deinterlacer and a
+re-detected crop — both plainly visible — in exchange for nothing.
+
+The measurement needs forty frames, during which the display says what it said
+before, so the action is confirmed with a toast rather than left to look like
+nothing happened.
+
+## The numbers behind it
+
+Under the verdict, while the range is on automatic, stand the figures it fell
+out of: lowest and highest sample, the share below 16 and the share above 235,
+and how many samples that was. `VideoRenderer::rangeNumbers()` returns them
+without a lock, the same way the verdict itself is read — written while
+measuring, read while drawing, and worst case a set of figures from two
+consecutive frames, which for a readout does not matter.
+
+They are there because the verdict folds two cases into one word. Black at 0 and
+black at 16 both read as *detected*, and while setting a card up those are
+exactly the two that have to be told apart. The same figures go to the log, but
+once, in the moment they settled.
+
 ## What the shader does with it
 
 Pass 1 (`kConvertPS` in `src/render/shaders.h`) reads the decision out of its

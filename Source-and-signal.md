@@ -51,6 +51,66 @@ This is what covers the common case of a card advertising only 1080p30 for a
 mode it will in fact deliver at 1080p60. The driver's list is what it is
 prepared to state, not the boundary of what it accepts.
 
+### What gets picked by default
+
+The list is also the same list whatever is plugged in. The SA7160 advertises
+720×480, 720×576, 1280×720 and 1920×1080, each of them up to 60.00, with a PAL
+composite cable in front of it delivering 720×576 at 50. Nothing in the
+capability set marks the line that is true, so `CapsModel::PickDefault()` used to
+take the largest area at the highest rate — a console recorded as 1080p, scaled
+up inside the card, without one detail gained.
+
+The video standard settles it, and settles two things that do not follow from
+each other:
+
+- the **raster** — 625 lines carry 576 visible ones, 525 carry 480;
+- the **field rate** — see the table under
+  [the analogue video standard](#the-analogue-video-standard) below.
+
+`CapsModel::SetNativeStandard()` hands both to the model, and `PickDefault()`
+then caps the resolution to that raster. Where nothing is known, or nothing on
+offer fits underneath, the largest still wins exactly as it did.
+
+It is worth asking only where the picture goes through the analogue decoder, so
+the connector decides whether to ask at all. `ConnectorFollowsVideoStandard()`
+is true for composite, S-Video, tuner, SCART and AUX, false for component, VGA
+and everything digital — those carry whatever the source feels like and no
+standard describes it. Which connector that is gets answered at the input,
+deliberately *not* at the picture height: the height is what this is supposed to
+produce.
+
+### Two rates that are not numbers
+
+`FormatSel::fps` holds a rate in Hz, or one of two sentinels from `config.h`:
+
+| Value | Meaning |
+|---|---|
+| `kFpsHighest` = `0.0` | Whatever the card tops out at |
+| `kFpsNative` = `-1.0` | Whatever the video standard prescribes |
+
+Neither is written into the profile as a number. Both are resolved in
+`VideoCapture::Start()`, late on purpose: the answer then comes from the card
+that is really in front of you, so a console switching from 576i50 to 480p60
+survives without anyone editing a profile. A number noted down today is wrong
+the moment the mode changes; a mode is not. The settings list shows in brackets
+what each currently comes to.
+
+`CapsModel::NativeFps()` rounds the standard's rate onto what the card actually
+advertises for that subtype and size, through the same `ReportedRange()` helper
+the *highest available* path uses — so it holds for every pixel format rather
+than for YUY2 alone, and for a hand-forced resolution it borrows the subtype's
+bands the same way. Where the standard is unknown it returns 0 and the highest
+available takes over, which is not a failure but the answer CapView always gave.
+
+Because both are modes rather than values, a standard change no longer collapses
+them: `App::ReleaseStandardBoundFormat()` lets go of the resolution and keeps the
+mode, and `SettingsWindow::EnsureValidFormat()` puts it back after
+`PickDefault()`, which has only numbers to return.
+
+An older CapView reads both sentinels as *highest available*, because it tests
+only `fps <= 0`. That is precisely the behaviour it always had, so a profile
+written here stays readable there.
+
 ## The crossbar
 
 Cards with multiple physical inputs expose an `IAMCrossbar`, found through
@@ -179,13 +239,30 @@ This matters more than it looks on a console that can do both 50 and 60 Hz:
 | | Lines | Field rate |
 |---|---|---|
 | PAL B/G/I/D/H/N | 625 | 50 |
-| PAL 60, PAL M | 525 | 60 |
-| NTSC M | 525 | 60 |
 | SECAM | 625 | 50 |
+| NTSC M, NTSC M (Japan), NTSC 4.43 | 525 | 59.94 |
+| PAL M | 525 | 59.94 |
+| PAL 60 | 525 | **60** |
 
 Setting the wrong one gives either no picture at all or one with the wrong
 number of lines in it. A GameCube running a 50 Hz PAL title wants PAL B; the
 same console running a 60 Hz title wants PAL 60.
+
+**The rate belongs to the standard, not to the line count**, which is why
+`VideoStandardFieldRate()` is a table and not arithmetic on
+`VideoStandardLines()`. PAL 60 and NTSC M share the 525-line raster and do not
+share the rate: everything in the NTSC family runs at 60000/1001 because the
+colour subcarrier sits at 3.579545 MHz and the field rate was pulled off it,
+and PAL M inherited that timing. PAL 60 is not a broadcast standard at all — it
+is a 525-line raster carrying a PAL subcarrier, produced by converters and by
+consoles in their 60 Hz mode, and the sources that do it are not agreed on
+59.94 against 60. A flat 60 is what CapView asks for, because the consoles this
+is aimed at generate their own timing rather than deriving it from NTSC.
+
+It matters less than it looks: the recorder takes the *measured* source rate,
+not the requested one (`RecordSettings::fps` defaults to 0), so the choice only
+affects the media type asked of a decoder that is genlocked to the incoming
+signal anyway.
 
 The setting has three states, encoded in one `long` in the profile:
 

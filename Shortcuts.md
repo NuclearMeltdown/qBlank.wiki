@@ -15,6 +15,7 @@
 | F9 | Start / stop recording |
 | F10 | Screenshot |
 | F7 | Detect video standard |
+| F6 | Measure colour range again |
 | F8 | Detect border |
 | M | Mute |
 | `+` / `-` or mouse wheel | Volume |
@@ -54,7 +55,7 @@ Twelve actions, each with one binding, held in a `Hotkeys` struct indexed by the
 enum. `HotkeyAction::Count` doubles as "no action bound to this combination",
 which is what `Hotkeys::Find()` returns on a miss.
 
-Three of them earn their place by being needed exactly when a dialog is the last
+Four of them earn their place by being needed exactly when a dialog is the last
 thing you want to open. **Shift+F5** rebuilds the card's device list from
 scratch, for when a card was plugged in or re-enumerated after CapView started.
 **F8** measures the black border around the picture and crops to it — useful
@@ -65,10 +66,20 @@ is dropped when that count stops meaning anything (see
 **F7** runs the video standard search again from the start, both stages, even
 when the current standard holds and shows plenty of colour — the one case the
 automatic search cannot see, because colour that is *wrong* is still colour (see
-[Automatic video standard](Automatic-video-standard)). F7 and F8 sit next to
-each other because they are the same kind of command: a measurement on the
-picture in front of you, triggered because you can see something the automation
-does not measure. Both need a real picture; neither decides anything on black.
+[Automatic video standard](Automatic-video-standard)).
+
+**F6** throws away the full-or-limited verdict and measures it again, for the
+case no automatic can see: an option in the card's own driver moves every black
+level in the picture and leaves the media type alone, so the frozen verdict goes
+on describing rules that stopped applying (see
+[Colour range and matrix](Colour-range-and-matrix)).
+
+The three sit next to each other because they are the same kind of command: a
+measurement on the picture in front of you, triggered because you can see
+something the automation does not measure. F7 and F8 both need a real picture
+and neither decides anything on black. F6 is the exception, and for a reason
+worth knowing: the black end is precisely what it measures, so a black picture
+is not a poor one to measure on — it is the clearest there is.
 
 A search started this way also **says what it found** — the standard and the
 reason, over the picture for five seconds, whichever of its exits it took. The
