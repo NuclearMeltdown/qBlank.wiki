@@ -98,18 +98,126 @@ It also **replaces the filter setting** rather than combining with it. Resolving
 to the console's pixel *is* a nearest-neighbour decision; running a smoothing
 filter afterwards would restore exactly the boundary softness it just removed.
 
-Pairs with integer scaling, which is what makes every block the same width on
-screen as well as in the source.
+Pairs with integer scaling, which does the other half of the same job: the grid
+keeps the blocks even across a line, integer scaling keeps them even down the
+picture.
+
+The same number also feeds the [square pixels](#square-pixels) aspect mode.
+Here it decides where the edges sit; there it decides what shape the picture
+is.
 
 ## Integer scaling
 
-`AspectMode::Integer` in `src/config.h`. The picture is scaled by the largest
-whole-number factor that still fits the window, and centred. Combined with
-nearest neighbour this is the only combination that reproduces the source exactly
-— every source pixel becomes an *n*×*n* block, all blocks the same size.
+`AspectMode::Integer` in `src/config.h`. The **lines** are multiplied by the
+largest whole number that still fits the window; the width follows from
+[the target aspect](Cropping-and-geometry), not from a second factor of its own.
+The result is centred.
 
-The other aspect modes are `Source` (use what the card reports), `Force16x9`,
-`Force4x3` and `Stretch` (fill the window, ignore aspect).
+### Why only the lines
+
+Until 3.6.3 both axes took the same integer factor off the pixel counts, and
+that quietly threw the shape away. An analogue line is not a row of pixels — it
+is a voltage the card sampled 720 times, and the count says nothing about how
+wide the picture is. Measured on a PAL60 GameCube cropped to 668×448:
+
+| | Picture in a 1895×1115 window | Aspect |
+|---|---|---|
+| Source | 1478×1115 | 1,326 |
+| Integer, until 3.6.2 | 1336×896 | 1,491 |
+| Integer, from 3.6.3 | 1188×896 | 1,326 |
+
+Twelve per cent too wide, and visible the moment you switched between the two
+modes. Now the two agree to within a rounded pixel.
+
+Along a line there is nothing to keep whole, so nothing is lost by letting the
+width fall where the aspect puts it. The lines are the one axis where the source
+really does have a discrete count, and every one of them comes out the same
+height.
+
+Line doubling needs no special case: `outputHeight_` already counts the doubled
+rows, and multiplying those by a whole number keeps them equal. A quarter turn
+does need one — it puts the lines on the other axis.
+
+If not even one output pixel per line fits, the mode falls through to the
+ordinary aspect fit; a picture too small to be exact is better than no picture.
+
+### What it cannot do
+
+Fill the window. 448 lines in 1115 pixels wants a factor of 2,49; the next whole
+one clips a sixth of the height. **Source with the sharp-bilinear filter** is the
+edge-to-edge answer — same shape, no border, and the filter squeezes each line
+boundary into a single output pixel so the blocks still look even.
+
+### It has a shape now, so files get it too
+
+*Apply to recording, screenshots and camera* resamples the picture to square
+pixels on its way out, because a file is a grid and a grid has no room for
+"these pixels are not square". Integer used to be exempt from that pass
+alongside Stretch, on the grounds that it was a promise about pixels. It is
+not: the whole-number factor is worked out
+from the window size, and a file has no window. What it does have is a shape,
+the same one every other mode has, so the exemption is gone and a recording
+comes out 668×504 rather than 668×448.
+
+## Square pixels
+
+`AspectMode::SquarePixels`, new in 3.6.3. Every console pixel as wide as it is
+tall — the shape comes out of the grid the console drew, not out of the
+broadcast standard.
+
+The standard knows exactly one shape, 4:3, and for most sources that is the
+right answer. A SNES is the case where it is not: it draws 256×224, and 4:3
+means each of those pixels is 8:7, wider than tall. Emulators offer both, and
+plenty of people prefer the square one.
+
+### Where the width comes from
+
+The lines CapView knows. The columns it cannot: what arrived was a voltage, and
+how often the console switched it is nowhere in the signal. So the number comes
+from *Source width* under [the native pixel grid](#the-native-pixel-grid) — the
+same setting, read a second way.
+
+That setting counts across the **whole** active line, while the aspect is about
+the **cropped** picture, so it is scaled in the same proportion first. Without
+that step a GameCube would come out at 640 ÷ 448 = 1,43 instead of the 1,33
+every other mode shows it at.
+
+Measured on a PAL60 GameCube, source 720×480 cropped to 668×448, window
+1895×1115:
+
+| Source width | Columns after crop | Aspect | Picture |
+|---|---|---|---|
+| 640 · GameCube | 594 | 1,325 | 1478×1115 |
+| 256 · SNES | 238 | 0,530 | 591×1115 |
+| not specified | 668 | 1,491 | 1663×1115 |
+
+The 640 row lands on the same shape as `Source`, which is the point: on a
+console that already draws square pixels, the two modes agree. The 256 row is
+that same 448-line frame with a 256-column grid claimed over it — nonsense for
+this signal, and exactly right as arithmetic.
+
+### Not specified
+
+The first entry in *Source width* used to read "off". It does not switch
+anything off any more: with no number given, square pixels falls back to the
+card's own samples — 668 across, 448 down, 1,49. That is not a fallback so much
+as the question the mode asks, taken literally, and it is what integer scaling
+did on every source until 3.6.2.
+
+AmaRecTV calls this state "not appoint". CapView calls it **not specified**,
+which is the same thought in English that reads.
+
+### Half-height sources
+
+`coSitedFields_` means the card packed a half-height source into a full-height
+interlaced frame, every line stored twice. The source then has half the lines
+the frame does, and the aspect uses that halved count — otherwise a 240p console
+would come out twice as wide as it should. Line doubling needs no such
+correction: it lives in `outputHeight_`, and the aspect is built from
+`croppedHeight_`.
+
+The remaining aspect modes are `Source` (use what the card reports),
+`Force16x9`, `Force4x3` and `Stretch` (fill the window, ignore aspect).
 
 ## Contrast adaptive sharpening
 
