@@ -3,6 +3,14 @@
 `src/render/shaders.h` (pass 2, `kConvertPS`), `src/render/video_renderer.cpp`
 (`AnalyzeInterlace`)
 
+![The same 480i moment woven and through YADIF](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/deinterlace-closeup.png)
+
+*480i from a GameCube: the same moment of one replay, found again in a second
+run by matching the picture rather than the clock. Left, weaving. Luigi is
+sharp — he is barely moving relative to the camera — while everything behind him
+is torn into combs. Combing is not a property of the frame but of what moved in
+it.*
+
 ## Detection
 
 Whether the source is interlaced is measured rather than believed. A media type

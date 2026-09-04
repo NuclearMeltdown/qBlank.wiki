@@ -6,10 +6,11 @@
 
 ![The same GameCube frame over composite, filter off and filter on](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/composite-before-after.png)
 
-*A PAL-60 GameCube over composite. Left, the filter off: dot crawl speckles the
-gold and roughens every edge of the chequered flag. Right, both halves on. The
-crop is not chosen by eye — it is where the measured difference between the two
-frames is largest.*
+*A GameCube over composite at 576i. Left, the filter off: dot crawl beads along
+every letter edge and crawls across the colour bars. Right, the four-frame
+average. The crop is not chosen by eye — it is where the measured difference
+between the two frames is largest across the parts of the picture that stand
+still.*
 
 A composite signal carries colour and brightness on one wire, and the two leak
 into each other. That crosstalk shows up as two different artefacts, and they
@@ -58,6 +59,13 @@ Composite carries colour at roughly a quarter of the bandwidth it carries
 brightness, so a picture decoded from it has no fine colour detail in it to begin
 with. Averaging the colour sideways therefore costs nothing real, and it takes
 the shimmer with it.
+
+![The same frame with colour shimmer off and at 8, only where needed](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/composite-colour-shimmer.png)
+
+*Colour shimmer at 8 with "Only where needed" on, everything else off. The
+speckle across the gold digits and the green banner is invented colour; the
+digits themselves are as sharp on the right as on the left, because nothing was
+done to the brightness.*
 
 ### The grey ring, and what it was not
 
@@ -594,6 +602,12 @@ decoder has a brick wall there — both taper towards it, and the decoder's chro
 trap takes the rest. That taper is the softness a composite picture has and a
 component one does not, and because its shape follows the carrier it can be undone
 with a filter built from the carrier.
+
+![The same frame with restore bandwidth off and at full](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/composite-bandwidth.png)
+
+*Restore bandwidth at full, everything else off. The slats of the shopfront, the
+poles of the scaffolding and the awning above the door come back; this is the
+band the chain rolled off, not contrast added to edges that were already there.*
 
 This is **not** the sharpening on the Scaling section. That one runs after
 scaling, on whatever size the window happens to be, and raises the contrast of
