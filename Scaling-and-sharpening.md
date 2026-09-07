@@ -98,6 +98,27 @@ It also **replaces the filter setting** rather than combining with it. Resolving
 to the console's pixel *is* a nearest-neighbour decision; running a smoothing
 filter afterwards would restore exactly the boundary softness it just removed.
 
+### And only from a standard raster
+
+Since 3.7 the control is hidden, and a stored value neutralised, above 576 source
+lines — 576 being PAL's count and 480 NTSC's, so anything taller has been scaled
+by something on the way: a dongle, an outboard scaler, the card itself.
+
+The arithmetic above is the reason. `span = gSrcSize.x / gNativeWidth` assumes
+`gSrcSize.x` samples taken along one analogue line at a fixed rate, and works out
+where the console's pixel boundaries fell among them. Once a scaler has been over
+the picture, the samples are no longer those samples; the boundaries are not
+where this looks for them, and the coverage weighting averages across edges
+instead of resolving them. It takes detail away rather than giving it back.
+[Issue 1](https://github.com/NuclearMeltdown/CapView/issues/1) is where that
+showed up: a 480i console through a dongle, arriving at 1080 lines, with a
+horizontal grid quietly making the picture worse.
+
+[The declared source line count](#say-what-the-console-draws) does **not** rescue
+it, deliberately. That number is about vertical. Knowing how many lines a console
+drew does not turn the 720 samples along each one back into the ones the card
+originally took.
+
 Pairs with integer scaling, which does the other half of the same job: the grid
 keeps the blocks even across a line, integer scaling keeps them even down the
 picture.
@@ -291,41 +312,116 @@ Like sharpening, both are display-only — a recording takes the intermediate,
 which is upstream of this pass. Baking scanlines into a file at source
 resolution would put the gaps in the wrong places for whoever plays it back.
 
+![Left: the Super Mario World title screen at 240p, magnified six times. Right: the same picture with scanlines at 0.35](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/crt-scanlines.png)
+
 ### Scanlines follow the source, not the screen
 
 ```hlsl
-float scale = gDstSize.y / max(gSrcSize.y, 1.0);
+float lines = gSrcSize.y / gLinePitch;
+float scale = gDstSize.y / max(lines, 1.0);
 float room  = saturate((scale - 2.0) * 1.0);
 if (room <= 0.0) return 1.0;
 
-float phase = frac(uv.y * gSrcSize.y);
+float phase = frac(uv.y * lines);
 float beam  = 0.5 + 0.5 * cos(3.14159265 * (abs(phase - 0.5) * 2.0));
 float dark  = 1.0 - gScanlines * room * (1.0 - beam);
 return dark / (1.0 - gScanlines * room * 0.5);
 ```
 
-Three decisions:
+Four decisions:
 
 **The grid is the source's.** The gaps belong to the signal, not to the monitor
 showing it.
 
-**Below twice the source height it switches off.** There is nowhere to put a
-gap: the line and the gap land inside the same output pixel and the result is
-moiré, not scanlines. It fades in across 2× to 3× rather than appearing
-abruptly.
+**And the source's grid is not always the source's height.** `gLinePitch` is
+output rows per *real* picture line, and it is a free float rather than a flag.
+Line doubling puts 2 in it, co-sited fields put 2 in it, and a declared source
+line count puts whatever the division comes to — 1080 arriving from a console
+that drew 480 is 2.25, a number no measurement would ever have proposed. Without
+it a scaled capture gets its gaps at 1080-line density, which is not a grid the
+console ever had.
+
+**Below twice that, it switches off.** There is nowhere to put a gap: the line
+and the gap land inside the same output pixel and the result is moiré, not
+scanlines. It fades in across 2× to 3× rather than appearing abruptly. This gate,
+and not the source's absolute height, is the whole of the limit — see
+[what the control says when it hits it](#when-there-is-no-room-it-says-so).
 
 **The brightness is put back.** Scanlines darken by construction, so without
 compensation the control is mostly a brightness slider. Dividing by the profile's
-mean keeps it structural. Measured across scales:
+mean keeps it structural. The formula above, at the 0.5 cap, sampled at the rows
+the screen actually shows:
 
-| Source → output | Gate | Mean | Range |
-|---|---|---|---|
-| 240p → 1440p (6×) | on | 1.000 | 0.46–1.54 |
-| 288p → 1440p (5×) | on | 1.000 | 0.46–1.54 |
-| 480p → 1440p (3×) | on | 1.000 | 0.46–1.53 |
-| 576p → 1440p (2.5×) | on | 1.000 | 0.79–1.21 |
-| 720p → 1440p (2×) | **off** | 1.000 | — |
-| 1080p → 1440p (1.3×) | **off** | 1.000 | — |
+| Source → output | Rows per line | Gate | Mean | Range |
+|---|---|---|---|---|
+| 240p → 1440p | 6.00 | on | 1.000 | 0.71–1.29 |
+| 288p → 1440p | 5.00 | on | 1.000 | 0.73–1.33 |
+| 480p → 1440p | 3.00 | on | 1.000 | 0.83–1.33 |
+| 576p → 1440p | 2.50 | half | 1.000 | 0.86–1.12 |
+| 720p → 1440p | 2.00 | **off** | 1.000 | — |
+| 1080p → 1440p | 1.33 | **off** | 1.000 | — |
+| 720p → 2160p | 3.00 | on | 1.000 | 0.83–1.33 |
+| 1080 delivered, 480 declared → 1440p | 3.00 | on | 1.000 | 0.83–1.33 |
+| 1080 delivered, 480 declared → 2160p | 4.50 | on | 1.000 | 0.67–1.31 |
+
+The ranges are narrower than the analytic 0.667–1.333 because no output row lands
+exactly in the middle of a gap; where one nearly does, at 4.5 rows per line, it
+gets close. The mean is 1.000 in every case, which is the point of the division.
+
+The last three rows are the ones that matter for what changed in 3.7. **720p on a
+4K screen has three rows per line** — the effect works there, and hiding the
+control below 576 lines had been hiding a control that would have done its job.
+And a **1080-line delivery declared as 480** lands on exactly the same three rows
+as a real 480p source would, which is the whole purpose of declaring it.
+
+### Say what the console draws
+
+`ImageSettings::sourceLines`, *Source lines* in the settings, above the two
+sliders. 0 is *automatic* and means what it always meant: count the lines that
+arrive.
+
+It exists because the count cannot always be measured. A card that starts at 720p
+and a dongle with a scaler of its own both hand over 1080 lines from a console
+that drew 480, and nothing in the picture says reliably which of the two numbers
+is real — but the person who plugged the console in knows.
+
+| | |
+|---|---|
+| 240 | NTSC 240p — SNES, Mega Drive, PS1, N64 |
+| 288 | PAL 288p — the same in 50 Hz |
+| 480 | NTSC 480i/p — GameCube, PS2, Dreamcast, Wii |
+| 576 | PAL 576i — the same in 50 Hz |
+| 720, 1080 | for completeness |
+
+PAL has more lines than NTSC — 576 against 480, half height 288 against 240 — so
+the same console gives a different number by region. **PAL 60 is the exception**:
+a PAL console in 60 Hz mode draws the NTSC raster, 240 or 480, and keeps PAL
+colour. The lines follow the rate, not the colour.
+
+It is a statement about **vertical only**. Horizontally the equivalent is
+[the native pixel grid](#the-native-pixel-grid), and the two do not stand in for
+each other: knowing how many lines a console draws says nothing about what a
+scaler did to the samples along each one. That is why the native grid still
+disappears above 576 lines while the scanlines no longer do.
+
+### When there is no room, it says so
+
+The renderer keeps the figure it just used — `VideoRenderer::scanlineRoom()`,
+output rows per picture line, computed from the window, the crop and the declared
+line count together, because nothing else has all three. Under two, the slider
+prints it:
+
+> No room: the window shows 1.3 rows per picture line, 2 are needed. Make the
+> window bigger — or is the line count above right?
+
+Rotated by 90°, `gLinePitch` is set to 0 and the scanlines are off by
+construction — they would run sideways — and the control says that instead.
+
+Before 3.7 the entire section was hidden above 576 source lines, which meant a
+720p card made the feature invisible rather than inapplicable, and
+[issue 1](https://github.com/NuclearMeltdown/CapView/issues/1) asked twice
+whether it existed. A control that explains its own silence is better than one
+that is missing.
 
 ### The mask
 
@@ -333,9 +429,16 @@ mean keeps it structural. Measured across scales:
 way a Trinitron worked) or shadow mask (the triads step sideways every other
 line). Same brightness compensation.
 
+![Three panels magnified to the pixel: mask off, an aperture grille with its vertical stripes, and a shadow mask whose triads step sideways every other row](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/crt-mask.png)
+
 It needs real output resolution to read as a mask rather than as a colour cast:
 at 1080p over a 240p source each source line is four output pixels tall and a
 triad is three across, which is about the floor.
+
+What it does **not** need is any knowledge of the source. `Mask()` takes
+`i.pos.xy`, the position in output pixels, and nothing else; a triad is three
+screen pixels wide whatever is being shown. It was hidden above 576 source lines
+until 3.7 for no reason that survives reading the function.
 
 ### Both are capped at 0.5
 

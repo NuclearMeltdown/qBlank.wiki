@@ -25,21 +25,44 @@ disabled**. A greyed-out control still has to be read and dismissed.
 
 | | Shown when |
 |---|---|
-| Native pixel grid, composite filter | the source is analogue |
-| Scanlines and CRT mask | the source is 576 lines or fewer |
+| Composite filter | the source is analogue |
+| Native pixel grid | the source is analogue **and** 576 lines or fewer |
 | Deinterlacing | the source has fields |
 | HDR source curve, source peak | the source is not analogue |
 
 Two of those deliberately do **not** key on analogue versus digital, because the
 obvious rule is wrong in both directions:
 
-- **Scanlines are keyed on line count.** A RetroTINK or a MiSTer hangs off HDMI
-  at 480p, and its owner is precisely the person who wants scanlines. Above 576
-  lines the shader's own gate switches them off regardless, so nothing is lost
-  by hiding them there.
 - **Deinterlacing is keyed on whether there are fields.** 1080i and 480i exist
   over HDMI. Hiding the field controls for every digital source would break the
   people who need them most.
+- **The native pixel grid needs both.** It counts samples along one analogue
+  line, so a digital source has nothing for it to undo — and above 576 lines
+  something has scaled on the way, which puts the edges it looks for somewhere
+  other than where they started. Knowing the line count does not rescue it:
+  that is a statement about vertical, and this grid is horizontal.
+
+### And one that used to be here and is not
+
+**Scanlines and the CRT mask** were hidden above 576 lines until 3.7. The
+reasoning was that the shader's own gate switches them off up there anyway, so
+nothing was lost — and that turned out to be half wrong twice over. The mask
+counts *output* pixels and never looks at the source at all. The scanlines do
+have a gate, but it is not 576: it is whether the window has two output rows per
+picture line, and a 4K screen has that at 720p.
+
+What was lost was the answer to "does this program do scanlines?", which
+[issue 1](https://github.com/NuclearMeltdown/CapView/issues/1) asked twice from
+behind a 720p card. The section stays put now, and when there is genuinely no
+room it says so with the figure it is working from:
+
+> No room: the window shows 1.3 rows per picture line, 2 are needed. Make the
+> window bigger — or is the line count above right?
+
+A control that explains its own silence beats one that is missing. The principle
+above still holds: *absent rather than disabled* is for controls that **cannot**
+apply, and a control that can apply the moment you resize the window is not one
+of them.
 
 The HDR tab is likewise split rather than hidden. The **source** half — which
 transfer curve arrives, how bright the source peaks — is meaningless for an
@@ -128,7 +151,7 @@ just plugged in, at the bottom what stands right on its own.**
 | Crop | |
 | Native pixel grid | undoing the card's fixed sampling rate |
 | Composite filter | |
-| Cathode ray tube | scanlines and mask |
+| Cathode ray tube | source lines, scanlines and mask |
 | Colour | range and matrix |
 
 Two pairings carry the middle. **Crop and the native pixel grid** sit together

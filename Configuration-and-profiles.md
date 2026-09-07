@@ -114,7 +114,7 @@ source, and it is that copy which is drawn:
 | Neutralised | When |
 |---|---|
 | `chromaSoft`, `temporalDenoise`, `dotNotch`, `nativeWidth`, `lineDouble` | the source is not analogue |
-| `scanlines`, `mask` | the source is taller than 576 lines |
+| `nativeWidth` | the source is taller than 576 lines, whatever `sourceLines` says |
 | a hand-picked deinterlacer (forced to `deinterlaceAuto`) | the source has no fields |
 
 It neutralises the **copy**, never the profile. The stored values survive,
