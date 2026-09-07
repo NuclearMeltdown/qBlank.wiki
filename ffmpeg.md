@@ -53,14 +53,22 @@ downloading anything, on the same worker.
 
 ### Why downloading rather than bundling
 
-The usual Windows builds contain x264 and x265 and are therefore GPL licensed,
-and whoever hands them on owes the source with them.
+Two reasons, and the licence is not the first of them.
 
-Pressing a button that fetches from gyan.dev is not distribution, which keeps
-CapView's own MIT licence uncomplicated. Calling ffmpeg as a child process is not
-linking either, so nothing about the GPL reaches this program. Redistributing
-CapView *together with* an ffmpeg build is a different matter, and the GPL then
-applies to what is being distributed.
+**It is the user's call whether ffmpeg is on the machine at all.** Recording and
+AVIF screenshots are the only things that need it; everything else — the
+preview, the composite filters, deinterlacing, the virtual camera, SDR
+screenshots — runs without. Somebody who only ever watches should not have a
+second executable installed on their behalf. And CapView stays one file of about
+2 MB, which is most of what makes "download it and run it" true.
+
+The licence is the second reason and it has since become the weaker one. The
+usual Windows builds contain x264 and x265 and are therefore GPL licensed, and
+whoever hands them on owes the source with them. CapView is now GPLv3 itself, so
+shipping the two together would no longer be awkward — it still does not happen,
+because the first reason did not change. Pressing a button that fetches from
+gyan.dev is not distribution, and calling ffmpeg as a child process is not
+linking, so the two stay separate programs either way.
 
 ## Working out what the hardware can do
 
