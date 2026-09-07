@@ -53,7 +53,7 @@ downloading anything, on the same worker.
 
 ### Why downloading rather than bundling
 
-Two reasons, and the licence is not the first of them.
+Three reasons, and the licence is not the first of them.
 
 **It is the user's call whether ffmpeg is on the machine at all.** Recording and
 AVIF screenshots are the only things that need it; everything else — the
@@ -62,7 +62,16 @@ screenshots — runs without. Somebody who only ever watches should not have a
 second executable installed on their behalf. And CapView stays one file of about
 2 MB, which is most of what makes "download it and run it" true.
 
-The licence is the second reason and it has since become the weaker one. The
+**A bundled copy would age.** What the download fetches is
+`ffmpeg-release-essentials.zip`, which is whatever gyan.dev currently publishes,
+so pressing the button on a machine today produces a current build regardless of
+how old the CapView release is. A binary committed to the repository would sit at
+the version it was committed at, and keeping it current would mean re-committing
+it — or building ffmpeg from source as part of this project, which is a second
+project. This one is not tied to the ffmpeg release cycle and should not become
+tied to it.
+
+The licence is the third reason and it has since become the weakest one. The
 usual Windows builds contain x264 and x265 and are therefore GPL licensed, and
 whoever hands them on owes the source with them. CapView is now GPLv3 itself, so
 shipping the two together would no longer be awkward — it still does not happen,
