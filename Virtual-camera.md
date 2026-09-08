@@ -1,12 +1,12 @@
 # Virtual camera
 
 `src/vcam/` — `vcam_shared.h`, `virtual_camera.cpp`, `vcam_filter.cpp`,
-`vcam_dll.cpp`, `capview_vcam.def`
+`vcam_dll.cpp`, `qblank_vcam.def`
 
 The picture can be offered to other programs as a webcam — OBS, Discord, a
-browser — under the name **CapView Virtual Camera**. Switched on in
+browser — under the name **qBlank Virtual Camera**. Switched on in
 **Settings → Recording**. The filter is registered machine-wide, so the camera
-stays in every device list from the moment it is installed, whether CapView is
+stays in every device list from the moment it is installed, whether qBlank is
 running or not; while nothing is feeding it, it shows [the idle
 picture](#the-idle-picture).
 
@@ -32,7 +32,7 @@ thing was finished and in daily use:
 | Shared objects | `Global\`, needs `SeCreateGlobalPrivilege` | `Local\`, needs nothing |
 | Formats offered | 1080p, 720p, 480p — all at 30 | the source's own, plus the ordinary sizes below it |
 | Updating the DLL | stop a system service | replace a file |
-| Windows version | 11 (build 22000) and later | anything CapView runs on |
+| Windows version | 11 (build 22000) and later | anything qBlank runs on |
 | Reaches packaged apps | yes | no |
 
 The fixed list is the one that mattered. A 576i50 SNES came out of the 2.x
@@ -101,8 +101,8 @@ likes and then keeps that choice for as long as it holds the camera. Discord did
 exactly that. Offering only what exists costs such a consumer nothing — it
 takes the next size down, or upscales at its own end, where the work belongs.
 
-While CapView is not running there is no source to be smaller than, so the list
-is offered whole. A consumer that opens the camera before CapView starts should
+While qBlank is not running there is no source to be smaller than, so the list
+is offered whole. A consumer that opens the camera before qBlank starts should
 not be pinned to the stand-in's shape once a real picture arrives.
 
 ### The capabilities
@@ -141,7 +141,7 @@ camera will divide a rate down but never make frames up.
 ### A consumer keeps the filter it loaded
 
 Windows identifies a loaded module by name, which is why the DLL's filename
-carries a hash of its contents — installing a new CapView lays down a new file
+carries a hash of its contents — installing a new qBlank lays down a new file
 rather than replacing one that may be in use. The other half of that is worth
 knowing: **a program that was already running when the camera was installed or
 updated keeps the filter it loaded** until it is restarted. It is not a stale
@@ -150,7 +150,7 @@ build sitting on disk. Restarting the consuming program is the whole fix.
 
 ### What a consumer actually gets
 
-Measured with `capview_vcam_test` (below), against a source at 1920×1080 / 59.94:
+Measured with `qblank_vcam_test` (below), against a source at 1920×1080 / 59.94:
 
 | Asked for | Delivered | Samples in 5 s |
 |---|---|---|
@@ -166,13 +166,13 @@ consumer and they share nothing but the pictures.
 ### A format is settled once, when the camera is opened
 
 This is the part that surprises people, and it is DirectShow's rule rather than
-CapView's. A consumer connects, the two agree a media type, and the allocator
+qBlank's. A consumer connects, the two agree a media type, and the allocator
 commits buffers of exactly that size. From then on the shape is fixed for as
 long as that connection lives. There is no way to grow it underneath a running
 graph: the buffers the consumer already holds are the size they were agreed at,
 and a larger picture would not fit in them.
 
-So swapping a 1080p console for a 576i one does everything on CapView's side
+So swapping a 1080p console for a 576i one does everything on qBlank's side
 immediately — a new frame section, a new generation, the new shape published —
 and changes nothing on the consumer's side. It goes on asking for what it
 negotiated, and the filter goes on fitting the new picture into it, pillarboxed.
@@ -218,8 +218,8 @@ picked by hand is a size that stays picked. Worth knowing per program:
 - **Browsers** — take whatever the page's `getUserMedia` constraints ask for,
   per `getUserMedia` call.
 
-Nothing here can be fixed from CapView's side, which is worth stating plainly
-because the symptom looks exactly like a bug in the camera: CapView's own window
+Nothing here can be fixed from qBlank's side, which is worth stating plainly
+because the symptom looks exactly like a bug in the camera: qBlank's own window
 shows the new console correctly while OBS shows it letterboxed into the old
 size.
 
@@ -256,12 +256,12 @@ and an `Instance` entry under the video-input category into the per-user hive
 needs no rights at all, and it was tried:
 
 ```
-[4] CapView Virtual Camera
+[4] qBlank Virtual Camera
     DevicePath : @device:sw:{860BB310-...}\{A326E6EC-...}
     Gemeldete Capability-Entraege: 6
 ```
 
-That is `capview_probe` going through the ordinary system device enumerator, so
+That is `qblank_probe` going through the ordinary system device enumerator, so
 the camera really does appear and really does answer `GetStreamCaps` with no
 administrator anywhere in the picture. There is no `FilterData` blob in that
 registration — `IFilterMapper2::RegisterFilter` was not involved — and with
@@ -276,7 +276,7 @@ after release. It is written down here as the first candidate for 3.1.
 One piece of it did ship, because it is a correctness fix rather than a change
 of behaviour: `RegisteredPath()` now reads the per-user hive before the
 machine-wide one, in the order COM itself uses. If the two ever disagree, the
-per-user entry names the DLL that would really be loaded, and CapView reporting
+per-user entry names the DLL that would really be loaded, and qBlank reporting
 the other one would send someone hunting for an evening.
 
 ### The 2.x registration is removed automatically
@@ -295,13 +295,13 @@ around it: the old filter and the new one are different COM classes.
 
 The filter has to be a separate DLL because DirectShow loads it into the
 consuming program. It is **not** a separate download: it travels inside
-`CapView.exe` as an `RT_RCDATA` resource (`kFilterResourceId = 101`) and is
+`qBlank.exe` as an `RT_RCDATA` resource (`kFilterResourceId = 101`) and is
 written out when the camera is installed.
 
 A release is one file, and the executable can only ever install a filter that
 matches itself.
 
-`capview_vcam.def` exists because `STDAPI` carries no `dllexport` — without the
+`qblank_vcam.def` exists because `STDAPI` carries no `dllexport` — without the
 module definition file the DLL exported nothing at all and `regsvr32` had
 nothing to call.
 
@@ -310,7 +310,7 @@ nothing to call.
 ```cpp
 uint64_t hash = 1469598103934665603ull;         // FNV-1a
 for (DWORD i = 0; i < size; ++i) hash = (hash ^ data[i]) * 1099511628211ull;
-swprintf(buffer, 64, L"capview_vcam_%016llx.dll", hash);
+swprintf(buffer, 64, L"%s%016llx.dll", DllPrefix(kAppName).c_str(), hash);
 ```
 
 This is not tidiness, and it took a long time to arrive at.
@@ -334,6 +334,11 @@ Under DirectShow this matters *less* than it did — there is no long-lived
 service holding the file, so a program that closes releases it — but a consumer
 that stays open for days is ordinary, and the mechanism costs nothing.
 
+The prefix is the program's name in lower case, so it follows a rename — and
+`CleanUpOldSources()` sweeps the former names' patterns as well as the current
+one. A folder that once held `capview_vcam_*.dll` is cleared by the build that
+calls itself qBlank, because nothing else will ever come back for those files.
+
 `CleanUpOldSources()` sweeps every file matching the pattern except the one this
 build uses. Anything still mapped refuses to delete and gets another chance at a
 later start. **`RegisteredPath()`** reads back what the registration actually
@@ -350,7 +355,12 @@ Local\CapViewVCamFrames-<gen>   the pictures, named by generation
 Local\CapViewVCamWake-<0..7>    one auto-reset event per consumer slot
 ```
 
-**CapView creates all of them.** Under Media Foundation it was the other way
+They still say CapView, and they will keep saying it. These names are what the
+two halves find each other by: a consumer that loaded a filter DLL from before
+the rename looks for exactly these, and renaming them would mean a camera that
+is installed, running, and connected to nothing.
+
+**qBlank creates all of them.** Under Media Foundation it was the other way
 about, because only the service could create under `Global\`; now both halves
 are the same user and the producer can own its own objects.
 
@@ -366,7 +376,7 @@ The alternative is sizing one section for the largest picture the camera will
 ever carry, and at 8K that is three hundred megabytes reserved to show a SNES.
 
 Generations never start at zero. A fresh control block seeds from
-`GetTickCount() | 1u`, so a consumer that survived a CapView which did not clean
+`GetTickCount() | 1u`, so a consumer that survived a qBlank which did not clean
 up is never handed a generation it already has mapped.
 
 ### The seqlock
@@ -472,7 +482,7 @@ second** for a 30 fps camera, and consumers showed nothing at all.
 ### Scaling happens in the consumer's process
 
 `Compose()` scales and letterboxes into whatever the consumer negotiated. That
-work happening inside Discord rather than inside CapView is the point: a 4:3
+work happening inside Discord rather than inside qBlank is the point: a 4:3
 console in a 16:9 camera is pillarboxed rather than stretched, and the cost is
 paid by the program that asked for the odd shape, not by everything else reading
 the same camera.
@@ -483,13 +493,13 @@ the same camera.
 
 The camera is in every device list from the moment it is installed, and a camera
 that is always listed and shows black when idle is indistinguishable from a
-broken one. So when nothing is feeding it, it draws the CapView mark over a dark
-ground with **CapView is not running** underneath, and a smaller line saying to
-start CapView and turn the camera on.
+broken one. So when nothing is feeding it, it draws the qBlank mark over a dark
+ground with **qBlank is not running** underneath, and a smaller line saying to
+start qBlank and turn the camera on.
 
-The second line covers the other case honestly: CapView running with the camera
+The second line covers the other case honestly: qBlank running with the camera
 switched off looks identical from here. The two cannot be told apart — a
-consumer that mapped the control section keeps that mapping alive after CapView
+consumer that mapped the control section keeps that mapping alive after qBlank
 exits, so the section still being there proves nothing about the process.
 
 What separates black from the idle picture is `producerAlive`. A read that fails
@@ -508,7 +518,7 @@ Drawn with GDI, in the consumer's process like everything else here:
 - **The mark is a resource in the DLL**, palette-and-run-length packed by
   `tools/make_vcam_icon.py`: 213 colours in 1729 runs, 7.8 KiB instead of the
   256 KiB the raw 256×256 image costs. It is paid for twice — once in the DLL,
-  once again in `CapView.exe`, which carries the DLL — which is why it is packed
+  once again in `qBlank.exe`, which carries the DLL — which is why it is packed
   at all. The decoder is twenty lines and the generator round-trips its own
   output before writing it.
 - **Drawn once per shape and kept.** Laying out text thirty times a second to
@@ -543,13 +553,13 @@ idle 1280×720.
 
 ## Testing it without OBS
 
-`capview_vcam_test.exe` (built from `src/tools/vcam_test.cpp`, not shipped) is
+`qblank_vcam_test.exe` (built from `src/tools/vcam_test.cpp`, not shipped) is
 both halves of the contract in one program.
 
 ```
-capview_vcam_test.exe --caps-only
-capview_vcam_test.exe --size 1280x720 --fps 30 --seconds 5
-capview_vcam_test.exe --produce --size 7680x4320 --fps 120
+qblank_vcam_test.exe --caps-only
+qblank_vcam_test.exe --size 1280x720 --fps 30 --seconds 5
+qblank_vcam_test.exe --produce --size 7680x4320 --fps 120
 ```
 
 As a **consumer** it loads the DLL by path and calls `DllGetClassObject`
@@ -560,19 +570,19 @@ the other end — runs the filter, and reports the rate that actually arrived an
 whether the picture was blank.
 
 As a **producer** it publishes a moving pattern into the same shared section
-CapView publishes into, written straight against `vcam_shared.h` rather than
+qBlank publishes into, written straight against `vcam_shared.h` rather than
 against `VirtualCamera`. That is deliberate: an independent second
 implementation of the same contract, so where the two agree the contract is
 unambiguous. It also means the reading half can be exercised with no capture
-card, no installed camera, and no CapView running at all.
+card, no installed camera, and no qBlank running at all.
 
 The 8K seqlock failure above was found this way and would not have been found
 any other way.
 
 ### Against the real producer
 
-The test tool standing in for CapView leaves one half untested: `VirtualCamera`
-itself, the code in CapView that owns the section and fills it from the capture
+The test tool standing in for qBlank leaves one half untested: `VirtualCamera`
+itself, the code in qBlank that owns the section and fills it from the capture
 card. A temporary per-user registration was enough to get past the "installed?"
 gate and run the real thing, with the PAL source live on the SA7160:
 
@@ -584,7 +594,7 @@ gate and run the real thing, with the PAL source live on the SA7160:
 
 The luma ranges are the tell: the synthetic producer paints a 16..235 ramp, so
 values that stop just short of it are the capture card's picture rather than the
-test pattern. CapView's own log agreed from the other side — `Leser da`,
+test pattern. qBlank's own log agreed from the other side — `Leser da`,
 `Leser weg`, and a published count climbing by about 61 a second.
 
 ## Known behaviour
@@ -596,5 +606,5 @@ test pattern. CapView's own log agreed from the other side — `Leser da`,
   setting is **Resolution/FPS Type: Device Default**.
 - **Slightly choppy in Discord** under 2.x. Whether the DirectShow path changes
   that is untested — it was Discord's own handling of virtual cameras rather
-  than CapView's pacing, and the same source was smooth in OBS on the same
+  than qBlank's pacing, and the same source was smooth in OBS on the same
   machine at the same time.

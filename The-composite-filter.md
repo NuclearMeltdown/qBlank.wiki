@@ -2,9 +2,9 @@
 
 `src/render/shaders.h`, pass 1 (`kCleanPS`)
 
-![The Picture tab](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/settings-picture.png)
+![The Picture tab](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/settings-picture.png)
 
-![The same GameCube frame over composite, filter off and filter on](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/composite-before-after.png)
+![The same GameCube frame over composite, filter off and filter on](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/composite-before-after.png)
 
 *A GameCube over composite at 576i. Left, the filter off: dot crawl beads along
 every letter edge and crawls across the colour bars. Right, the four-frame
@@ -60,7 +60,7 @@ brightness, so a picture decoded from it has no fine colour detail in it to begi
 with. Averaging the colour sideways therefore costs nothing real, and it takes
 the shimmer with it.
 
-![The same frame with colour shimmer off and at 8, only where needed](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/composite-colour-shimmer.png)
+![The same frame with colour shimmer off and at 8, only where needed](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/composite-colour-shimmer.png)
 
 *Colour shimmer at 8 with "Only where needed" on, everything else off. The
 speckle across the gold digits and the green banner is invented colour; the
@@ -603,7 +603,7 @@ trap takes the rest. That taper is the softness a composite picture has and a
 component one does not, and because its shape follows the carrier it can be undone
 with a filter built from the carrier.
 
-![The same frame with restore bandwidth off and at full](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/composite-bandwidth.png)
+![The same frame with restore bandwidth off and at full](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/composite-bandwidth.png)
 
 *Restore bandwidth at full, everything else off. The slats of the shopfront, the
 poles of the scaffolding and the awning above the door come back; this is the

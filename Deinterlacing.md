@@ -3,7 +3,7 @@
 `src/render/shaders.h` (pass 2, `kConvertPS`), `src/render/video_renderer.cpp`
 (`AnalyzeInterlace`)
 
-![The same 480i moment woven and through YADIF](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/deinterlace-closeup.png)
+![The same 480i moment woven and through YADIF](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/deinterlace-closeup.png)
 
 *480i from a GameCube: the same moment of one replay, found again in a second
 run by matching the picture rather than the clock. Left, weaving. Luigi is

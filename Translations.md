@@ -64,6 +64,6 @@ no reader's benefit.
 
 ## Keyboard names
 
-Not translated by CapView at all. `HotkeyText()` reads key names from the
+Not translated by qBlank at all. `HotkeyText()` reads key names from the
 keyboard layout through the OS, so a French keyboard reads its own labels rather
 than a translation of the American ones. See [Shortcuts](Shortcuts).

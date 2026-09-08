@@ -57,7 +57,7 @@ which is what `Hotkeys::Find()` returns on a miss.
 
 Four of them earn their place by being needed exactly when a dialog is the last
 thing you want to open. **Shift+F5** rebuilds the card's device list from
-scratch, for when a card was plugged in or re-enumerated after CapView started.
+scratch, for when a card was plugged in or re-enumerated after qBlank started.
 **F8** measures the black border around the picture and crops to it — useful
 whenever a source changes size, because a crop is a count of source pixels and
 is dropped when that count stops meaning anything (see
@@ -103,7 +103,7 @@ Each action has three strings, and they are deliberately separate:
 | | |
 |---|---|
 | `HotkeyActionName()` | the label in the settings and the context menu, in the current language |
-| `HotkeyActionKey()` | what is written to `CapView.json` — language-independent and stable |
+| `HotkeyActionKey()` | what is written to `qBlank.json` — language-independent and stable |
 | `HotkeyText()` | `"Strg+Umschalt+F9"`, or empty when unbound |
 
 The middle one matters: a config file written in German and read in English has

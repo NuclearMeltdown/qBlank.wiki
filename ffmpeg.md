@@ -21,9 +21,9 @@ placement is deliberate and was restored after being accidentally removed once.
 `LocateFfmpeg()` looks in this order:
 
 1. The configured path, if one is set
-2. `ffmpeg\bin` next to `CapView.exe`
-3. `ffmpeg` next to `CapView.exe`
-4. Next to `CapView.exe` itself
+2. `ffmpeg\bin` next to `qBlank.exe`
+3. `ffmpeg` next to `qBlank.exe`
+4. Next to `qBlank.exe` itself
 5. `PATH`
 
 Only the path and version are filled in here. The encoder probe is separate,
@@ -34,7 +34,7 @@ because it takes seconds.
 The button in the Encoder tab, or from the command line:
 
 ```bash
-CapView.exe --fetch-ffmpeg
+qBlank.exe --fetch-ffmpeg
 ```
 
 `FfmpegDownloader::Start()` runs on a worker thread and does four things:
@@ -59,13 +59,13 @@ Three reasons, and the licence is not the first of them.
 AVIF screenshots are the only things that need it; everything else — the
 preview, the composite filters, deinterlacing, the virtual camera, SDR
 screenshots — runs without. Somebody who only ever watches should not have a
-second executable installed on their behalf. And CapView stays one file of about
+second executable installed on their behalf. And qBlank stays one file of about
 2 MB, which is most of what makes "download it and run it" true.
 
 **A bundled copy would age.** What the download fetches is
 `ffmpeg-release-essentials.zip`, which is whatever gyan.dev currently publishes,
 so pressing the button on a machine today produces a current build regardless of
-how old the CapView release is. A binary committed to the repository would sit at
+how old the qBlank release is. A binary committed to the repository would sit at
 the version it was committed at, and keeping it current would mean re-committing
 it — or building ffmpeg from source as part of this project, which is a second
 project. This one is not tied to the ffmpeg release cycle and should not become
@@ -73,7 +73,7 @@ tied to it.
 
 The licence is the third reason and it has since become the weakest one. The
 usual Windows builds contain x264 and x265 and are therefore GPL licensed, and
-whoever hands them on owes the source with them. CapView is now GPLv3 itself, so
+whoever hands them on owes the source with them. qBlank is now GPLv3 itself, so
 shipping the two together would no longer be awkward — it still does not happen,
 because the first reason did not change. Pressing a button that fetches from
 gyan.dev is not distribution, and calling ffmpeg as a child process is not

@@ -12,7 +12,7 @@ else is a Windows SDK library.
 build.bat
 ```
 
-The result is `CapView.exe` in the repository root, just under 2 MB, linked against
+The result is `qBlank.exe` in the repository root, just under 2 MB, linked against
 the static CRT so it runs without redistributables.
 
 | Command | |
@@ -25,27 +25,33 @@ the static CRT so it runs without redistributables.
 Ninja.
 
 Prebuilt executables are attached to each
-[release](https://github.com/NuclearMeltdown/CapView/releases).
+[release](https://github.com/NuclearMeltdown/qBlank/releases).
 
 ## What the build produces
 
-Three targets:
+Four targets:
 
 | Target | |
 |---|---|
-| **`CapView`** | the program itself, `WIN32` subsystem |
-| **`capview_vcam`** | the virtual camera's DirectShow filter DLL |
-| **`capview_probe`** | a console tool that prints the devices, formats and inputs CapView sees |
+| **`qBlank`** | the program itself, `WIN32` subsystem |
+| **`qblank_vcam`** | the virtual camera's DirectShow filter DLL |
+| **`qblank_probe`** | a console tool that prints the devices, formats and inputs qBlank sees |
+| **`CapViewMigrator`** | the bridge out of the old name, output name `CapView.exe` |
 
-`capview_probe` is a diagnostic and is not shipped. It is the fastest way to find
+The migrator goes to `build\bin\migrator\` rather than next to the program, so
+that nothing which copies "the build" out of `bin\` picks up an executable under
+the old name by accident. A release is the two files together — see
+[Updates](Updates#across-a-rename).
+
+`qblank_probe` is a diagnostic and is not shipped. It is the fastest way to find
 out what a card is actually advertising without opening the program.
 
 ## The media source rides inside the executable
 
-The DLL is built first, then baked into `CapView.exe` as an `RT_RCDATA` resource:
+The DLL is built first, then baked into `qBlank.exe` as an `RT_RCDATA` resource:
 
 ```cmake
-set(VCAM_DLL_PATH "${CMAKE_BINARY_DIR}/bin/capview_vcam.dll")
+set(VCAM_DLL_PATH "${CMAKE_BINARY_DIR}/bin/qblank_vcam.dll")
 configure_file("res/vcam_resource.rc.in" "${CMAKE_BINARY_DIR}/vcam_resource.rc" @ONLY)
 # So the resource is rebuilt when the source changes rather than when the path does.
 set_source_files_properties("${CMAKE_BINARY_DIR}/vcam_resource.rc"
@@ -76,7 +82,7 @@ MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
 C++17. `/utf-8` is not optional — the source carries German strings directly, and
 without it MSVC reads them in the system code page.
 
-**`asInvoker`** in the manifest is deliberate. CapView never needs elevation. The
+**`asInvoker`** in the manifest is deliberate. qBlank never needs elevation. The
 one operation that does — registering the virtual camera's filter — spawns
 `regsvr32` through `ShellExecuteEx` with the `runas` verb rather than elevating
 the whole program.
@@ -85,14 +91,14 @@ the whole program.
 
 Everything lives beside the executable:
 
-- `CapView.json` — configuration
+- `qBlank.json` — configuration
 - `shader-*.cso` — the compiled shader cache
-- `capview_vcam_<hash>.dll` — written out when the camera is installed
+- `qblank_vcam_<hash>.dll` — written out when the camera is installed
 - `ffmpeg\` or `ffmpeg.exe` — if the download button was used
 
 Nothing is written to the registry, except the virtual camera's machine-wide COM
 registration.
 
-`build.bat` rescues `ffmpeg` and `CapView.json` out of the build tree before
+`build.bat` rescues `ffmpeg` and `qBlank.json` out of the build tree before
 deleting it, since the download button and the settings both land next to
 whichever executable was running.

@@ -249,7 +249,7 @@ misbehaves:
   cannot be.
 
 At the first format of a session the stored entry wins, because the plain crop
-fields belong to whatever size CapView was last showing, which is not
+fields belong to whatever size qBlank was last showing, which is not
 necessarily the one it starts on.
 
 The settings show what is on record, under the checkbox:

@@ -5,7 +5,7 @@
 
 The path is: capture device → ring buffer → WASAPI render endpoint.
 
-Routing the card's audio through CapView's own ring is what makes the delay
+Routing the card's audio through qBlank's own ring is what makes the delay
 adjustable at all. A DirectShow audio renderer would hand you whatever buffering
 it feels like, typically over a hundred milliseconds; here the **target fill of
 the ring is the latency**.
@@ -127,7 +127,7 @@ Both the capture input and the microphone have one.
 - **Never played back.** You already hear yourself.
 - **Never mixed** into the playback path.
 - Becomes a second input to ffmpeg, at whatever rate its device runs at — no
-  resampling in CapView; ffmpeg is told the rate and does it on the way into AAC.
+  resampling in qBlank; ffmpeg is told the rate and does it on the way into AAC.
 
 See [Recording](Recording) for the track layout options.
 

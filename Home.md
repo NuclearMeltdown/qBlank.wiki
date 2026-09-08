@@ -1,8 +1,14 @@
-# CapView
+# qBlank
 
-This wiki is the long version. The [README](https://github.com/NuclearMeltdown/CapView)
-says what CapView is and how to run it; the pages here say how each part works,
+This wiki is the long version. The [README](https://github.com/NuclearMeltdown/qBlank)
+says what qBlank is and how to run it; the pages here say how each part works,
 which file it lives in, and why it was built the way it was.
+
+**This program was called CapView.** 4.0 is 3.7 under a different name and
+nothing else — nothing was added or taken away in that step. Settings, profiles
+and the log carry over by themselves, and an installed 3.7 finds its way here
+through its own update check. How that works, and what deliberately keeps the
+old name, is on [Updates](Updates#across-a-rename).
 
 Most of what is written down here was measured rather than reasoned about. Where
 a number appears — a threshold, a window width, a percentage — it came off this
@@ -24,7 +30,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 | [Scaling and sharpening](Scaling-and-sharpening) | The five scalers and contrast adaptive sharpening |
 | [High dynamic range](High-dynamic-range) | PQ, HLG, tone mapping, and what each output writes |
 
-## What leaves CapView
+## What leaves qBlank
 
 | Page | What it covers |
 |---|---|
@@ -41,7 +47,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 |---|---|
 | [The settings window](The-settings-window) | A window of its own, what it shows for which source, and the stutter that took three fixes |
 | [Configuration and profiles](Configuration-and-profiles) | What is stored, where, and what a profile holds |
-| [Updates](Updates) | Checking GitHub, and replacing a running executable |
+| [Updates](Updates) | Checking GitHub, replacing a running executable, and the bridge out of the old name |
 | [Shortcuts](Shortcuts) | The key list and how rebinding works |
 | [Translations](Translations) | Why the strings sit inline instead of in a table |
 | [Building](Building) | Toolchain, build script, what ends up in the binary |

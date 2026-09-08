@@ -157,7 +157,7 @@ verdict goes on describing rules that no longer apply.
 Picture*, in the right-click menu, and on **F6**. It calls
 `ResetRangeAnalysis()`, deliberately not `ResetAnalysis()`: interlacing and the
 picture bounds are measured in the same pass, they depend on nothing outside
-CapView, and discarding them as well would buy a re-detected deinterlacer and a
+qBlank, and discarding them as well would buy a re-detected deinterlacer and a
 re-detected crop — both plainly visible — in exchange for nothing. Since 3.6.1
 there is a second reason: the range measurement samples between those bounds, so
 keeping them means a re-measure starts with its window already correct rather
@@ -174,7 +174,7 @@ answer is not reversible.
 
 On a PEXHDCAP60L the driver's colour-range setting describes its **input**, not
 its output. *Full* passes the decoder through; *Limited* means "the source is
-16–235, stretch it to 0–255", and the stretch happens before anything CapView can
+16–235, stretch it to 0–255", and the stretch happens before anything qBlank can
 see. Measured on a PAL composite source, 90 frames, 37 million samples per
 format:
 
@@ -191,9 +191,9 @@ lose is the two ends. In the picture interior the blacks pile on the floor
 (bin 1 counts five times its neighbours) and the whites pile on the ceiling
 (bin 254 counts five times its neighbours), and a pile-up is clipping: those
 values were distinct going in and are one value coming out. There is nothing
-downstream that puts them back, in CapView or anywhere else.
+downstream that puts them back, in qBlank or anywhere else.
 
-CapView on *Limited* while the driver is on *Limited* expands twice, which is
+qBlank on *Limited* while the driver is on *Limited* expands twice, which is
 worse again. The setting to leave the driver on is **Full**.
 
 ## The numbers behind it

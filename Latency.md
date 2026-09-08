@@ -67,7 +67,7 @@ before running. With no reference clock, no filter holds a sample back until its
 presentation time, and the capture filter delivers as soon as the driver hands
 it something.
 
-The cost is that DirectShow's own timestamps become advisory. Nothing in CapView
+The cost is that DirectShow's own timestamps become advisory. Nothing in qBlank
 uses them for the display path; the recorder derives its timeline from the audio
 instead (see [Recording](Recording)).
 
@@ -180,7 +180,7 @@ for the two wrong versions that came before it, both of which were a number.
 
 ## Where the remaining milliseconds are
 
-The overlay's **Pipeline** row is the span CapView is answerable for: from the
+The overlay's **Pipeline** row is the span qBlank is answerable for: from the
 moment a frame lands in the sink to the moment `Present` returns and the frame
 belongs to the compositor. Upload, deinterlacing, filters, scaling, drawing, the
 present queue and — with VSync on — the wait for the flip are all inside it.
@@ -206,7 +206,7 @@ draw shows a frame that has been in the building for about 16.7 ms, and now the
 number says so. Averaged over both draws, `(0.9 + 16.7) / 2` is the 8.8 that
 turns up.
 
-What is outside it, and what CapView cannot measure from where it stands:
+What is outside it, and what qBlank cannot measure from where it stands:
 
 - the card's own field capture, DMA and driver latency, ahead of the sink — on
   480i this is the largest term in the whole chain, because the card delivers

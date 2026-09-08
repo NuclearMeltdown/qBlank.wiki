@@ -110,7 +110,7 @@ where the console's pixel boundaries fell among them. Once a scaler has been ove
 the picture, the samples are no longer those samples; the boundaries are not
 where this looks for them, and the coverage weighting averages across edges
 instead of resolving them. It takes detail away rather than giving it back.
-[Issue 1](https://github.com/NuclearMeltdown/CapView/issues/1) is where that
+[Issue 1](https://github.com/NuclearMeltdown/qBlank/issues/1) is where that
 showed up: a 480i console through a dongle, arriving at 1080 lines, with a
 horizontal grid quietly making the picture worse.
 
@@ -193,7 +193,7 @@ plenty of people prefer the square one.
 
 ### Where the width comes from
 
-The lines CapView knows. The columns it cannot: what arrived was a voltage, and
+The lines qBlank knows. The columns it cannot: what arrived was a voltage, and
 how often the console switched it is nowhere in the signal. So the number comes
 from *Source width* under [the native pixel grid](#the-native-pixel-grid) — the
 same setting, read a second way.
@@ -225,7 +225,7 @@ card's own samples — 668 across, 448 down, 1,49. That is not a fallback so muc
 as the question the mode asks, taken literally, and it is what integer scaling
 did on every source until 3.6.2.
 
-AmaRecTV calls this state "not appoint". CapView calls it **not specified**,
+AmaRecTV calls this state "not appoint". qBlank calls it **not specified**,
 which is the same thought in English that reads.
 
 ### Half-height sources
@@ -312,7 +312,7 @@ Like sharpening, both are display-only — a recording takes the intermediate,
 which is upstream of this pass. Baking scanlines into a file at source
 resolution would put the gaps in the wrong places for whoever plays it back.
 
-![Left: the Super Mario World title screen at 240p, magnified six times. Right: the same picture with scanlines at 0.35](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/crt-scanlines.png)
+![Left: the Super Mario World title screen at 240p, magnified six times. Right: the same picture with scanlines at 0.35](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/crt-scanlines.png)
 
 ### Scanlines follow the source, not the screen
 
@@ -419,7 +419,7 @@ construction — they would run sideways — and the control says that instead.
 
 Before 3.7 the entire section was hidden above 576 source lines, which meant a
 720p card made the feature invisible rather than inapplicable, and
-[issue 1](https://github.com/NuclearMeltdown/CapView/issues/1) asked twice
+[issue 1](https://github.com/NuclearMeltdown/qBlank/issues/1) asked twice
 whether it existed. A control that explains its own silence is better than one
 that is missing.
 
@@ -429,7 +429,7 @@ that is missing.
 way a Trinitron worked) or shadow mask (the triads step sideways every other
 line). Same brightness compensation.
 
-![Three panels magnified to the pixel: mask off, an aperture grille with its vertical stripes, and a shadow mask whose triads step sideways every other row](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/crt-mask.png)
+![Three panels magnified to the pixel: mask off, an aperture grille with its vertical stripes, and a shadow mask whose triads step sideways every other row](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/crt-mask.png)
 
 It needs real output resolution to read as a mask rather than as a colour cast:
 at 1080p over a 240p source each source line is four output pixels tall and a

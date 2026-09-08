@@ -90,4 +90,4 @@ necessary and returns empty when it cannot.
 
 `MakeHdrScreenshotPath()` is the same for the two HDR formats.
 
-The default folder is `Pictures\CapView` (`DefaultScreenshotFolder()`).
+The default folder is `Pictures\qBlank` (`DefaultScreenshotFolder()`).

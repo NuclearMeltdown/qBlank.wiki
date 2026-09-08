@@ -11,6 +11,20 @@ a thread of its own; the UI only ever reads a snapshot.
 `CheckAsync(bool announce)` fetches the latest release from the GitHub API and
 compares the tag against the version this build reports.
 
+The repository is asked for **by number**, not by name:
+`/repositories/1340564357/releases/latest`, with `/repos/NuclearMeltdown/qBlank/`
+kept only as a fallback. A number survives a rename and even a handover to
+another account, which a name does not. For the same reason the download is
+picked by the release asset's **label** rather than by its file name — the file
+name is the thing that changes when the program is renamed.
+
+`PickProgram()` asks for the label of this build's architecture first
+(`app-x64`, `app-arm64`, `app-x86`), then for a plain `app`, and if a release
+carries no labels at all it takes the largest `.exe` that is not the migrator —
+the migrator is a few hundred kilobytes and the program is megabytes, so even a
+release somebody forgot to label lands on the right file. See
+`src/update/release_source.cpp`.
+
 The `announce` flag is the whole of the difference between the two entry points:
 
 ```cpp
@@ -61,13 +75,13 @@ failure.
 
 ## Installing
 
-Installing replaces `CapView.exe` itself. Windows will not let a running image be
+Installing replaces `qBlank.exe` itself. Windows will not let a running image be
 overwritten, but it **will** let it be renamed — so:
 
 ```
-CapView.exe.new   ← the download, written first
-CapView.exe       → CapView.exe.old      (MoveFileExW)
-CapView.exe.new   → CapView.exe          (MoveFileExW)
+qBlank.exe.new   ← the download, written first
+qBlank.exe       → qBlank.exe.old      (MoveFileExW)
+qBlank.exe.new   → qBlank.exe          (MoveFileExW)
 ```
 
 `CleanUpPreviousBuild()` deletes `.old` at the next start. Nothing has to be running
@@ -100,7 +114,7 @@ A failed update leaves the program exactly as it was rather than gone.
 ### Directories that need administrator rights
 
 An installation directory the user cannot write to refuses the swap and says so
-(`MoveAsideFailed` / `WriteFailed`). CapView does not elevate to update itself —
+(`MoveAsideFailed` / `WriteFailed`). qBlank does not elevate to update itself —
 if it is installed somewhere that needs rights to write, replacing it is a
 decision for whoever put it there.
 
@@ -108,6 +122,48 @@ decision for whoever put it there.
 
 `RestartIntoNewBuild()` starts the freshly installed build and asks the caller to
 quit. It returns false when nothing is waiting.
+
+## Across a rename
+
+This program was called CapView up to and including 3.7. Version 4.0 is that
+same program under the name it keeps, and getting there had to work through the
+updater that was already shipped — a build from 3.7 cannot be taught anything
+after the fact.
+
+**The migrator.** Every release carries a second, small executable called
+`CapView.exe` (`src/migrate/migrator.cpp`). The updater in 3.7 looks for a
+release asset with exactly that file name, downloads it over itself and restarts
+it, so the last build under the old name walks into the bridge on its own. The
+bridge asks the release which asset is the program, downloads it under whatever
+name the release gives it, unregisters a virtual camera registered from that
+folder, repoints the shortcuts, renames itself to `<new name>.exe.old` and starts
+the new build.
+
+It never spells out the new name — it asks the release. That is why it is
+shipped unchanged with every release from here on and never needs rebuilding: a
+second rename years from now needs nothing from it, because the only name it
+knows is the one it was born with, and that one cannot change any more.
+
+**An ordinary update across a rename.** The updater keeps the old file name when
+it swaps a new build in — it replaces the running image, and the running image
+is called whatever it is called. `AdoptOwnName()` in `src/app_identity.cpp`
+corrects that at the next start: it renames the running executable to the name
+this build answers to and points every shortcut it can find at the new path.
+Windows allows renaming a running image, which is the same trick the update
+itself uses.
+
+**The settings.** They are not moved by anybody. `FindForeignSettings()`
+recognises a settings file by its **content**, not by its name, so it finds a
+`CapView.json` next to the program without a list of former names having to stay
+correct. With only that file there, it is adopted silently. With a `qBlank.json`
+beside it, the program asks once, in the language stored in the file it found,
+and the answer it does not get is "do nothing and ask again next time". Nothing
+is ever deleted: a file that loses is renamed to `.bak`, not removed. See
+[Configuration and profiles](Configuration-and-profiles).
+
+**What keeps the old name on purpose.** The migrator and its version strings,
+the shared section names the virtual camera is found through, and every sentence
+about a version that really was called CapView.
 
 ## What updates do not cover
 

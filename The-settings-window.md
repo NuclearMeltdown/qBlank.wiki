@@ -52,7 +52,7 @@ have a gate, but it is not 576: it is whether the window has two output rows per
 picture line, and a 4K screen has that at 720p.
 
 What was lost was the answer to "does this program do scanlines?", which
-[issue 1](https://github.com/NuclearMeltdown/CapView/issues/1) asked twice from
+[issue 1](https://github.com/NuclearMeltdown/qBlank/issues/1) asked twice from
 behind a 720p card. The section stays put now, and when there is genuinely no
 room it says so with the figure it is working from:
 
@@ -115,7 +115,7 @@ technically is.
 | **Picture** | what is done to that signal for viewing |
 | **HDR** | the whole subject, including what the outputs write |
 | **Audio** | playback, delay, levels, microphone |
-| **Recording** | everything that leaves CapView as a file or a camera |
+| **Recording** | everything that leaves qBlank as a file or a camera |
 | **Encoder** | ffmpeg, which encoder, and what it is told |
 | **Display** | the window, the theme, the language, the overlays |
 | **Keys** | |
@@ -251,7 +251,7 @@ supported (`swapchainFlags_` / `presentFlags_`).
 ## Getting back into Windows' modal drag loop
 
 Dragging a window puts Windows into a loop of its own that does not return until
-the mouse is released. CapView's own loop stops running and the preview stops
+the mouse is released. qBlank's own loop stops running and the preview stops
 with it — **measured at 1.24 seconds frozen** during a drag.
 
 The only way back in is from a message the window receives while that loop is

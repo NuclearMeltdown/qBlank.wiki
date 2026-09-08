@@ -2,7 +2,7 @@
 
 `src/render/shaders.h`, `src/render/video_renderer.cpp`, `src/render/d3d_context.cpp`
 
-![The HDR tab](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/settings-hdr.png)
+![The HDR tab](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/settings-hdr.png)
 
 HDR has a tab of its own rather than a section under Display, because it is not
 a display setting. Its source curve belongs to the card, its tone mapping to the
@@ -243,7 +243,7 @@ times a second.
 Something that takes the ten bits without understanding them shows a wrong
 picture, so the wide format is offered only when asked for.
 
-That switch has to cross from CapView into a DLL running inside a Windows
+That switch has to cross from qBlank into a DLL running inside a Windows
 service, **and the media source needs to know before the shared memory exists**,
 since it builds its list of formats when it is created. So it is the plainest
 thing that works across that boundary: a marker file in `ProgramData` that is

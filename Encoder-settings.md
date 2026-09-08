@@ -2,7 +2,7 @@
 
 `src/record/recorder.cpp`, `Recorder::EncoderOptions()` and `PresetName()`
 
-![The Encoder tab](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/settings-encoder.png)
+![The Encoder tab](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/settings-encoder.png)
 
 Bitrate alone leaves most of an encoder unused. The settings that matter are
 exposed under **one set of names** and translated into each vendor's own, because
@@ -22,7 +22,7 @@ three words; and a quality target is `-cq` on one, `-qp_i` on another,
 | Multipass | off, quarter, full | — | — | — |
 
 Anything an encoder has no opinion about is **greyed out rather than hidden**,
-which says "your card cannot" instead of "CapView cannot".
+which says "your card cannot" instead of "qBlank cannot".
 
 `Recorder::FamilyOf()` maps an ffmpeg encoder name onto one of four families by
 suffix — `_nvenc`, `_amf`, `_qsv`, and everything else as software.

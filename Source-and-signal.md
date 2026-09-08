@@ -1,6 +1,6 @@
 # Source and signal
 
-![The Source tab](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/settings-source.png)
+![The Source tab](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/settings-source.png)
 
 `src/capture/dshow_util.cpp`, `src/capture/video_capture.cpp`, `src/capture/device_config.cpp`
 
@@ -20,7 +20,7 @@ only reachable as a DirectShow filter. See [Audio](Audio).
 ## Format selection, and forcing
 
 The capture pin's `IAMStreamConfig` advertises a list of
-`(AM_MEDIA_TYPE, VIDEO_STREAM_CONFIG_CAPS)` pairs. CapView shows colour format,
+`(AM_MEDIA_TYPE, VIDEO_STREAM_CONFIG_CAPS)` pairs. qBlank shows colour format,
 resolution and frame rate as three independent pickers rather than as one list
 of combinations, which is what makes forcing possible.
 
@@ -31,7 +31,7 @@ of combinations, which is what makes forcing possible.
    least as large, 1 for the right subtype at any size, −1 for nothing. The
    highest scoring media type is copied.
 
-   The template matters. A driver's media type carries fields CapView has no
+   The template matters. A driver's media type carries fields qBlank has no
    business inventing — palette entries, `pbFormat` tails that are vendor
    private, `dwControlFlags`. Patching a real one keeps all of that intact.
 
@@ -100,7 +100,7 @@ advertises for that subtype and size, through the same `ReportedRange()` helper
 the *highest available* path uses — so it holds for every pixel format rather
 than for YUY2 alone, and for a hand-forced resolution it borrows the subtype's
 bands the same way. Where the standard is unknown it returns 0 and the highest
-available takes over, which is not a failure but the answer CapView always gave.
+available takes over, which is not a failure but the answer qBlank always gave.
 
 Because both are modes rather than values, a standard change no longer collapses
 them: `App::ReleaseStandardBoundFormat()` lets go of the resolution and keeps the
@@ -132,10 +132,10 @@ content bounds — is thrown away at that point via
 ## Which cable is in use
 
 The crossbar above answers this where it exists. It frequently does not: the
-card CapView is developed against, a StarTech PEXHDCAP60L on the SA7160 chipset,
+card qBlank is developed against, a StarTech PEXHDCAP60L on the SA7160 chipset,
 exposes no `IAMCrossbar` at all. Its input selector — HDMI, DVI-D, VGA,
 component, composite, SDI — is in the vendor's own property page, behind a
-private KS property set with no documented shape. `capview_probe inputs` exists
+private KS property set with no documented shape. `qblank_probe inputs` exists
 to test whether a driver at least carries the crossbar as
 `PROPSETID_VIDCAP_CROSSBAR` on the filter; this one does not, and the Source tab
 says so plainly: *this card has no switchable inputs*.
@@ -217,7 +217,7 @@ the decoder's lock, and the lock works the same on component.
 
 Every analogue measurement in this wiki was taken over composite, from a PAL
 SNES and from a GameCube. S-Video and component have not been run through
-CapView at all. The direction of the uncertainty is worth stating: choosing them
+qBlank at all. The direction of the uncertainty is worth stating: choosing them
 only ever *removes* processing, so nothing gets applied that the signal did not
 ask for — but that the result is correct follows from how the signals are
 defined, not from anything measured here.
@@ -256,7 +256,7 @@ colour subcarrier sits at 3.579545 MHz and the field rate was pulled off it,
 and PAL M inherited that timing. PAL 60 is not a broadcast standard at all — it
 is a 525-line raster carrying a PAL subcarrier, produced by converters and by
 consoles in their 60 Hz mode, and the sources that do it are not agreed on
-59.94 against 60. A flat 60 is what CapView asks for, because the consoles this
+59.94 against 60. A flat 60 is what qBlank asks for, because the consoles this
 is aimed at generate their own timing rather than deriving it from NTSC.
 
 It matters less than it looks: the recorder takes the *measured* source rate,
@@ -352,7 +352,7 @@ the video standard matters even after a picture is on screen.
 The **Configure card** button opens the driver's own property pages through
 `ISpecifyPropertyPages` and `OleCreatePropertyFrame`. Whatever the driver keeps
 to itself — input selection, decoder tuning, vendor controls, proc-amp settings
-CapView does not expose — lives there.
+qBlank does not expose — lives there.
 
 `OleCreatePropertyFrame` is modal and does not return until the dialog is
 dismissed, so `DevicePropertyPages` runs it on a thread of its own
@@ -388,7 +388,7 @@ device list — a re-plugged card can appear under a different path — sets the
 standard and the format back to automatic, and starts over.
 
 What it does *not* touch is the device and the crossbar input. Those are
-decisions somebody made; the standard and the format are things CapView measured
+decisions somebody made; the standard and the format are things qBlank measured
 or guessed, and measurements are what a reinitialise is entitled to discard.
 
 Verified on the running card: the standard drops to **Automatic**, the automatic

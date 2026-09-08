@@ -2,7 +2,7 @@
 
 `src/record/recorder.cpp`, `src/record/recorder.h`
 
-![The Recording tab](https://raw.githubusercontent.com/NuclearMeltdown/CapView/main/docs/settings-recording.png)
+![The Recording tab](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/settings-recording.png)
 
 Raw frames and raw audio are fed to an ffmpeg child process over pipes. Two
 rules shape the whole design.
@@ -139,7 +139,7 @@ With both a capture source and a microphone, three layouts are available:
 | Mixed only | Mix |
 | Separate only | Capture, Microphone |
 
-The mix is made by ffmpeg rather than in CapView, so the separate tracks stay
+The mix is made by ffmpeg rather than in qBlank, so the separate tracks stay
 exactly what each device delivered — no resampling, no drift correction, no
 volume. See [Audio](Audio) for why that matters.
 

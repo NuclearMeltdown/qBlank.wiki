@@ -4,9 +4,16 @@
 
 ## Where it lives
 
-`CapView.json`, beside the executable. **Nothing is written to the registry** —
+`qBlank.json`, beside the executable. **Nothing is written to the registry** —
 the one exception being the virtual camera's COM registration, which has to be
-machine-wide and is not CapView's own setting. See [Virtual camera](Virtual-camera).
+machine-wide and is not qBlank's own setting. See [Virtual camera](Virtual-camera).
+
+A settings file written under a former name is recognised by what is in it, not
+by what it is called: `FindForeignSettings()` reads every `.json` beside the
+executable and picks out the ones that are this program's. Found alone, such a
+file is simply used from then on; found alongside a current one, the program
+asks which to keep, in the language the older file was written with. The loser
+is renamed to `.bak` rather than deleted. See [Updates](Updates#across-a-rename).
 
 The JSON parser and writer are hand-written (`src/json.cpp`, 450 lines) rather
 than pulled in as a dependency. The file is small, the schema is known, and every
@@ -59,7 +66,7 @@ long autoSelectStandard = 0;   // 0 = never
 
 A profile can say which **video standard means me**. Set it in the profiles tab
 under *Choose automatically*, and when the
-[automatic search](Automatic-video-standard) settles on that standard, CapView
+[automatic search](Automatic-video-standard) settles on that standard, qBlank
 switches to that profile — the PAL console and the NTSC one on the same input,
 each with its own geometry, deinterlacer and colour settings, without picking
 from a menu.

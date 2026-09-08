@@ -6,7 +6,7 @@
 
 An analogue decoder has to be told which standard it is looking at. Set it wrong
 and you get either no picture at all or a picture decoded by the wrong rules.
-On **Automatic**, CapView works it out and keeps working it out: switching a
+On **Automatic**, qBlank works it out and keeps working it out: switching a
 console between 50 and 60 Hz, or unplugging the cable and putting it back, is
 followed without touching the settings.
 
@@ -77,7 +77,7 @@ That last point was a real bug. The candidate list ends with the rarest
 standards, so a pass left NTSC 4.43 on the card; because the lock is horizontal
 only, NTSC 4.43 then confirms itself against any 525/60 source. A PAL-60
 GameCube switched on during the pause was reliably detected as NTSC 4.43 — and
-that is the most common sequence of all, CapView first and the console second.
+that is the most common sequence of all, qBlank first and the console second.
 
 ### Candidates
 
