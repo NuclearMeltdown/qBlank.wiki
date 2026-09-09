@@ -25,6 +25,16 @@ the migrator is a few hundred kilobytes and the program is megabytes, so even a
 release somebody forgot to label lands on the right file. See
 `src/update/release_source.cpp`.
 
+The label is not only a key, though, because GitHub shows it **instead of** the
+file name: a release labelled `app-x64` and `migrator` lists two downloads that
+say nothing about what they are. So a label is written for both readers at once
+— `qBlank.exe (app-x64)`, `CapView.exe (migrator)` — and the word is looked for
+inside it. As a word, with the hyphen counted as part of one: `app` must not
+match halfway into `app-x64`, or a plain-`app` release would hand an ARM build
+to an x64 machine. The download button on the website answers the same question
+the same way, for the same reason — the migrator is uploaded first, so anything
+picking "the first `.exe`" picks the wrong one.
+
 The `announce` flag is the whole of the difference between the two entry points:
 
 ```cpp
