@@ -1,7 +1,8 @@
 # The main window
 
-`src/window_win32.cpp`, `src/tray_win32.cpp`, `src/app.cpp` (`DrawContextMenu`,
-`DragBorderlessWindow`, `Tick`, `BuildTrayMenu`),
+`src/window_win32.cpp`, `src/tray_win32.cpp`, `src/ui/tray_menu.cpp`,
+`src/desktop_win32.cpp`, `src/app.cpp` (`DrawContextMenu`,
+`DragBorderlessWindow`, `Tick`, `BuildTrayMenu`, `DrawWelcome`),
 `src/render/video_renderer.cpp` (`PictureSizeAt`)
 
 The preview window is an ordinary window by default: title bar, frame, sized by
@@ -137,22 +138,48 @@ forward, **right click** opens the menu.
 By default the menu has recording, both screenshots (file and clipboard), both
 output folders and the settings. Under *Settings → Display → Notification area*
 more can be ticked: fullscreen, always on top, borderless, mute, freeze, the
-virtual camera, the profiles as a submenu and restarting the capture. The icon
-itself can be switched off there too.
+virtual camera, the profiles and restarting the capture. The icon itself can be
+switched off there, or from its own menu (*Icon in the notification area*).
 
 - **Nothing hides into the tray.** The window keeps its taskbar button whether
   the icon is on or not.
 - **Windows 11 puts new icons into the overflow** behind the arrow. Dragging it
   onto the taskbar, or switching it on in the taskbar's settings, keeps it in
   sight.
-- **The icon runs on its own thread.** A tray menu is a modal loop; on the main
-  thread it would stop the picture for as long as it is open. Picks come back
-  through a queue and are carried out on the main thread.
+- **The menu is drawn by qBlank**, with the same look as every other menu in
+  it, and follows the app's theme. It is a small window of its own
+  (`src/ui/tray_menu.cpp`) with its own Direct3D device and ImGui context, like
+  the settings window, made the first time it opens. It stands above the
+  taskbar, or below it when the taskbar is at the top, and closes on a pick, a
+  click elsewhere or Esc.
+- **The profiles unfold inside the menu**, below their row, rather than flying
+  out to the side: nothing can reach out of the menu's window. The menu grows
+  away from the taskbar, so another row slides under the pointer; a click there
+  counts only once the pointer has moved, so a double click cannot pick a
+  profile by accident.
+- **Nothing blocks the picture.** The native tray menu was a modal loop and had
+  to live on a thread of its own. The icon still does, but only to report a
+  click; the menu is drawn in the main loop like the settings.
 - **While recording** the tooltip says so, and the record entry stops it.
-- **The menu follows the app's theme**, dark or light.
 - **Explorer forgets tray icons when it restarts.** `TaskbarCreated` is sent
   then, and the icon is put back. (Untested, as with the red dot.)
 - **The virtual camera entry** opens the settings instead while the camera is
   not installed, since installing it needs a UAC prompt.
-- `src/tray.h` holds the icon and its menu as plain data; only
-  `src/tray_win32.cpp` knows Windows.
+- `src/tray.h` holds the icon, `src/ui/tray_menu.h` the menu as plain data;
+  only `src/tray_win32.cpp` and the window layer know Windows.
+
+## Start menu and desktop
+
+*Settings → Display → Shortcuts* has two buttons: **Add to the Start menu** and
+**Add to the desktop**, each turning into *Remove…* once the shortcut is there.
+On the very first start — no settings file yet — a small dialog offers the ones
+that are missing, both ticked; *No thanks* closes it for good.
+
+- **Buttons, not checkboxes.** They act at once. A checkbox would wait for
+  *Apply*, and *Discard* could not take a file back off the desktop.
+- **A shortcut counts only if it starts this copy.** One pointing at another
+  qBlank shows as missing; adding points it here, removing leaves it alone.
+- **Moved the program?** Add them again; that points them at the new place.
+- For the current user only, so no UAC prompt. `src/desktop.h` has
+  `HasShortcut`, `CreateShortcut` and `RemoveShortcut`; `src/desktop_win32.cpp`
+  writes the `.lnk`.

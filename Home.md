@@ -46,7 +46,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 
 | Page | What it covers |
 |---|---|
-| [The main window](The-main-window) | Window size, Shift keeps the shape, borderless, the red dot while recording, and the tray icon |
+| [The main window](The-main-window) | Window size, Shift keeps the shape, borderless, the red dot while recording, the tray icon, and Start menu and desktop shortcuts |
 | [The settings window](The-settings-window) | A window of its own, what it shows for which source, search, and the stutter that took three fixes |
 | [Configuration and profiles](Configuration-and-profiles) | What is stored, where, and what a profile holds |
 | [Updates](Updates) | Checking GitHub, replacing a running executable, and the bridge out of the old name |
