@@ -28,6 +28,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 | [The composite filter](The-composite-filter) | Dot crawl, rainbow shimmer, noise and the rolled-off top end, and the five filters that address them |
 | [Cropping and geometry](Cropping-and-geometry) | Automatic border detection, rotation, line doubling, aspect |
 | [Scaling and sharpening](Scaling-and-sharpening) | The five scalers and contrast adaptive sharpening |
+| [Freeze and compare](Freeze-and-compare) | F11, F12 and Shift+F12: holding the picture, splitting it, and every filter off |
 | [High dynamic range](High-dynamic-range) | PQ, HLG, tone mapping, and what each output writes |
 
 ## What leaves qBlank
@@ -45,7 +46,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 
 | Page | What it covers |
 |---|---|
-| [The settings window](The-settings-window) | A window of its own, what it shows for which source, and the stutter that took three fixes |
+| [The settings window](The-settings-window) | A window of its own, what it shows for which source, search, and the stutter that took three fixes |
 | [Configuration and profiles](Configuration-and-profiles) | What is stored, where, and what a profile holds |
 | [Updates](Updates) | Checking GitHub, replacing a running executable, and the bridge out of the old name |
 | [Shortcuts](Shortcuts) | The key list and how rebinding works |
