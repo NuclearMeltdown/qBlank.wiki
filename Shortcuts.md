@@ -35,10 +35,13 @@ These cannot:
 | Double click on the picture | Fullscreen |
 | Mouse wheel | Volume |
 | Right click | Menu |
+| Shift while resizing | Keep the picture's shape |
+| Dragging the picture | Move the window, when borderless |
 
 F11, F12 and Shift+F12 are described on
 [Freeze and compare](Freeze-and-compare), Ctrl+F on
-[The settings window](The-settings-window#search).
+[The settings window](The-settings-window#search), the last two on
+[The main window](The-main-window).
 
 ## What is deliberately not rebindable
 
