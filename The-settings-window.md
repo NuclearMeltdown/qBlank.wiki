@@ -576,6 +576,44 @@ if (where.x + 100 > desk.left && where.x < desk.right - 100 &&
 A window remembered on a monitor that is no longer there does not come up
 somewhere nobody can reach it.
 
+## Moving to a monitor with other scaling
+
+Up to 5.0.0 the DPI scale was read once, at startup. A window dragged from a
+100 % monitor to a 150 % one kept its old sizes and font and looked small.
+
+Since 5.0.1 `WM_DPICHANGED` becomes a window event carrying the new scale. The
+main window and the separate settings window take the rectangle Windows
+suggests, so they stay the same size to the eye, and restyle before their
+**next** frame. The event can arrive in the middle of a frame (a `SetWindowPos`
+from the UI that lands the window on another monitor sends it right away), and
+restyling there would change sizes under a half-built frame.
+
+The startup dialog does not follow. It is seen once.
+
+### Font and sizes
+
+The font is loaded at its 100 % size and scaled through `FontScaleDpi`. Since
+1.92 ImGui rasterizes glyphs for the size they end up at, so a scaled font is
+as sharp as one loaded at that size.
+
+`ApplyImGuiTheme` starts from a fresh `ImGuiStyle()` every time. `ScaleAllSizes`
+multiplies whatever is there, so on top of the previous call it scaled the
+fields the theme does not set once more with every monitor or theme change.
+
+Fixed widths in the settings (number fields, buttons, the release notes box,
+the status card) were plain pixels. They now go through `Px()`, which multiplies
+by the style's current scale.
+
+### The embedded panel
+
+The panel's default and minimum size scale too. When the main window changes
+monitors, the panel grows or shrinks by the same factor and keeps its place in
+it. At 150 % the unscaled minimum of 620 × 460 was too narrow for the tab row.
+
+This turned up an older bug: the remembered panel size was never restored.
+`SetNextWindowSize` keeps only the last call, and the `FirstUseEver` default
+came after the restore. It goes first now.
+
 ## Is ImGui the wrong framework for this?
 
 Reasonable question, and the answer is no — the problems above were all Direct3D
