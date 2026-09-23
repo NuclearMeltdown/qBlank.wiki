@@ -3,10 +3,11 @@
 `src/record/screenshot.cpp`, `src/render/video_renderer.cpp`
 (`GrabStill`, `GrabStillHalf`), `src/render/d3d_context.cpp` (`GrabBackBuffer`)
 
-F10 by default. Written at **source resolution**, after crop, deinterlacing and
-rotation, and **before the interface is drawn** — so no toolbar, no statistics
-overlay, no toast in the picture. **Include the interface** in the Recording tab
-moves the grab to the other side of that line; see below.
+F10 by default, Ctrl+F10 for the clipboard. Written at **source resolution**,
+after crop, deinterlacing and rotation, and **before the interface is drawn** —
+so no toolbar, no statistics overlay, no toast in the picture. **Include the
+interface** in the Recording tab moves the grab to the other side of that line;
+see below.
 
 ## SDR: PNG and JPEG
 
@@ -91,3 +92,34 @@ necessary and returns empty when it cannot.
 `MakeHdrScreenshotPath()` is the same for the two HDR formats.
 
 The default folder is `Pictures\qBlank` (`DefaultScreenshotFolder()`).
+
+## To the clipboard
+
+`CopyScreenshotToClipboard()`. The same grab, handed over as a 24-bit `CF_DIB`
+instead of written to a file. It is always the SDR path, even with an HDR source
+and the range switch on: the clipboard has no way to carry a wide range.
+
+Another program may hold the clipboard for the moment it takes to read it, so
+opening it is tried five times, 20 ms apart, before *The clipboard is busy* is
+reported. That is an answer to come back to, not a failure the user can act on.
+
+## Showing the file
+
+The toast after a screenshot, and after a recording (*Recording saved*), can be
+clicked: Explorer opens with the file selected (`ShowFileInFolder()` in
+`src/desktop_win32.cpp`). If the file has gone in the meantime, the toast says
+so instead.
+
+- These toasts stand **4 s** instead of 2.5 s. By the time the mouse reaches the
+  bottom centre, a short one would already be half faded.
+- The toast **stays while the mouse rests on it**, but only once the mouse has
+  moved there. A mouse that happens to be parked at the bottom centre would
+  otherwise hold it over the picture forever.
+- The first **three** such toasts say in a second line that they can be
+  clicked. One click ends that for good.
+
+`SHOpenFolderAndSelectItems` reuses an Explorer window that already shows the
+folder instead of opening another next to it. It wants a single-threaded
+apartment, though, and the calling thread is multithreaded because of
+DirectShow, so the call runs on a short thread of its own. If it fails there,
+`explorer /select` does the same job with one window more.

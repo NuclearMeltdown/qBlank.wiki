@@ -230,3 +230,15 @@ and the recording continues in a new file at the correct rate.
 `FeedRecorder()` also checks `recorder_.failed()` each pass. If the child process
 exited on its own, the recording is stopped cleanly and the error is shown as a
 toast, rather than the writer thread continuing to fill a dead pipe.
+
+## When it ends
+
+A recording that ends normally says *Recording saved* with its length. Clicking
+that toast opens Explorer with the file selected; how that works, and how long
+the toast stays, is on [Screenshots](Screenshots#showing-the-file), which shares
+it.
+
+Starting a recording ends freeze, compare and *All filters off*, and none of
+them can be switched on while it runs. The recording takes its picture from
+behind the same passes as the display; see
+[Freeze and compare](Freeze-and-compare#not-while-recording).
