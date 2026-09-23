@@ -4,26 +4,41 @@
 
 ## Defaults
 
+These can be reassigned under **Settings → Keys**:
+
 | Key | Action |
 |---|---|
 | Enter | Fullscreen |
-| Esc | Leave fullscreen |
 | F1 | Statistics |
 | F2 | Settings |
 | F5 | Restart capture |
 | Shift+F5 | Reinitialise card |
+| F6 | Measure colour range again |
+| F7 | Detect video standard |
+| F8 | Detect border |
 | F9 | Start / stop recording |
 | F10 | Screenshot |
-| F7 | Detect video standard |
-| F6 | Measure colour range again |
-| F8 | Detect border |
+| Ctrl+F10 | Screenshot to the clipboard |
+| F11 | Freeze |
+| F12 | Compare filters |
+| Shift+F12 | All filters off |
 | M | Mute |
-| `+` / `-` or mouse wheel | Volume |
+| `+` / `-` | Volume |
+
+These cannot:
+
+| Key | Action |
+|---|---|
+| Esc | Leave fullscreen, close the settings |
 | Ctrl+1 … Ctrl+9 | Switch profile |
+| Ctrl+F | Search, while the settings are open |
+| Double click on the picture | Fullscreen |
+| Mouse wheel | Volume |
 | Right click | Menu |
 
-All of these except Esc, the profile digits and Alt+F4 can be reassigned under
-**Settings → Keys**.
+F11, F12 and Shift+F12 are described on
+[Freeze and compare](Freeze-and-compare), Ctrl+F on
+[The settings window](The-settings-window#search).
 
 ## What is deliberately not rebindable
 
@@ -42,18 +57,23 @@ you can get stuck inside.
 ```cpp
 enum class HotkeyAction {
   Fullscreen, Settings, Stats, RestartCapture, ReinitCard, Record,
-  Screenshot, DetectCrop, DetectStandard, Mute, VolumeUp, VolumeDown, Count
+  Screenshot, ScreenshotClipboard, Freeze, Compare, BypassFilters,
+  DetectCrop, DetectStandard, RemeasureRange, Mute, VolumeUp, VolumeDown, Count
 };
 
 struct HotkeyBinding {
-  int vk = 0;          // 0 = unbound
+  Key key = Key::None;  // None = unbound
   bool ctrl, shift, alt;
 };
 ```
 
-Twelve actions, each with one binding, held in a `Hotkeys` struct indexed by the
-enum. `HotkeyAction::Count` doubles as "no action bound to this combination",
-which is what `Hotkeys::Find()` returns on a miss.
+Seventeen actions, each with one binding, held in a `Hotkeys` struct indexed by
+the enum. `HotkeyAction::Count` doubles as "no action bound to this
+combination", which is what `Hotkeys::Find()` returns on a miss.
+
+`Key` is qBlank's own list of keys (`src/keys.h`), not a Windows virtual-key
+code; `src/keys_win32.cpp` translates between the two. Up to 4.4 the binding
+held the virtual-key number itself.
 
 Four of them earn their place by being needed exactly when a dialog is the last
 thing you want to open. **Shift+F5** rebuilds the card's device list from
@@ -109,9 +129,16 @@ Each action has three strings, and they are deliberately separate:
 The middle one matters: a config file written in German and read in English has
 to name the same action. The first and third are display only.
 
+The key itself is stored the same way, by name (`"key": "F12"`), since 5.0.
+Next to it the file still carries the old number (`"vk"`), for a qBlank older
+than 5.0 reading the same file after a downgrade. A file that has only the
+number, from before 5.0, is read as before, so an update keeps every binding.
+
 The combination text comes from the **keyboard layout** through
-`GetKeyNameTextW`, so a French keyboard reads its own labels rather than a
-translation of the American ones.
+`GetKeyNameTextW` (`KeyLabel()` in `src/keys_win32.cpp`), so a French keyboard
+reads its own labels rather than a translation of the American ones. Keys the
+layout names badly or not at all — Enter, Space, the arrows, `+` and `-` — are
+named by `SpecialKeyName()` instead.
 
 ## Keys that cannot be bound
 
@@ -129,6 +156,16 @@ later.
 
 The context menu (right click) shows the same actions with their current
 combinations, so a rebound key is discoverable without opening the settings.
+
+**Compare filters** is a submenu there, with the two directions inside. Its key
+stands on the submenu rather than on either direction, because F12 switches
+compare on in whichever direction was chosen last.
+
+A **double click** on the picture toggles fullscreen, as in any video player.
+Both clicks have to land on the bare picture (`App::DoubleClickFullscreen()`):
+a first click that closed a menu or grabbed the compare divider would otherwise
+turn the second into a switch nobody asked for. A third click counts as a new
+first one. While the crop picker is open, clicks belong to it.
 
 ## The toolbar
 
