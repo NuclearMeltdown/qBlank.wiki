@@ -152,6 +152,7 @@ just plugged in, at the bottom what stands right on its own.**
 | Native pixel grid | undoing the card's fixed sampling rate |
 | Composite filter | |
 | Cathode ray tube | source lines, scanlines and mask |
+| Compare | every filter off on one side, see [Freeze and compare](Freeze-and-compare) |
 | Colour | range and matrix |
 
 Two pairings carry the middle. **Crop and the native pixel grid** sit together
@@ -194,6 +195,83 @@ if (nowContext != tabContext_) {         // and on every context switch
 
 Without the second half, switching to the separate window dropped you back on the
 Source tab every time.
+
+## Search
+
+`src/ui/settings_search.cpp`, `SettingsWindow::DrawSearchField()`
+
+A field above the tabs; **Ctrl+F** puts the cursor in it from anywhere in the
+window. While it holds text the results take the tabs' place. Enter, a click or
+the arrow keys pick one: its tab opens, the view scrolls to the control and the
+control flashes for a second and a half. It lands a third of the way down
+rather than at the top edge, so the heading above it and the line it depends
+on stay in view.
+
+When the settings are drawn over the picture, Ctrl+F counts only while they
+have the focus. Over the picture the keys belong to the app, and someone may
+have bound that one.
+
+**Every setting is known three times:** by the name on screen, by its name in
+the other language, and by the words of someone who does not know the name. The
+third is what the search is for. Whoever types *Gamma* does not know it is
+called Brightness here, and whoever knows barely needs a search. So *Gamma*,
+*Stretch*, *Input lag*, *Bitrate*, *YPbPr* and *PAL60* all find something. The
+table, `kEntries`, has 157 rows in tab order; which tab and section a control
+belongs to is read off its position.
+
+Each word of the query is matched on its own, and the best of these counts:
+
+| Score | Match |
+|---|---|
+| 100 | the whole word |
+| 80 | the beginning of a word, or of several run together |
+| 60 | inside a word: the back half of a compound, *rand* in *Bildrand* |
+| 30 / 20 | one typo, or two from seven letters on |
+| 20 | the letters in order, with gaps: *hlgkt* finds *Helligkeit* |
+
+A typo is counted by optimal string alignment, Levenshtein plus swapping two
+neighbours, because that is the typo people actually make (*Kontarst*). It is
+also tried against the word's beginnings around the query's length, so a typo in
+a word still being typed finds it too. Pieces shorter than five letters count
+inside a word only at its end: in the middle they turn up in words that have
+nothing to do with them, *crop* in *microphone*.
+
+Both sides go through the same normalisation, so *Größe*, *Groesse* and
+*grosse* are one word. Dots, slashes and apostrophes join rather than split,
+because *H.264*, *A/V* and *BT.601* are typed as one word. Words like *the*,
+*for* or *der* are dropped. A section's name narrows a search
+(*microphone gain*) but never finds anything on its own, since every control in
+that section would match.
+
+**Order.** What matches the label as it reads comes first, up to twelve. Guesses
+— a synonym, the other language, a typo — follow under *Related*, at most six,
+and when there is nothing but guesses they are headed *Did you mean*. A guess
+scoring under half the best hit is dropped: those are letters that happen to
+fit. Every result shows *Tab › Section* on the right, because two controls share
+a name now and then.
+
+**Hidden controls are still found.** Every control the search knows draws an
+anchor (`Anchor()`) right after itself, and the jump waits for it. A control
+hidden for the current source never draws one, so after eight frames the field
+says so instead — *"X" is hidden right now – it depends on the source or
+another setting* — rather than leaving the reader to search the tab by eye.
+Without a video device only Source and Updates exist; the jump then goes to the
+device list, with *Select a video device first*.
+
+## Right click resets a slider
+
+Right click on a slider sets it back to the value it ships with. The defaults
+come from default-constructed configuration structs (`kImage`, `kAudio`,
+`kRecord`, `kApp` in `settings_window.cpp`), so there is no second list to go
+stale.
+
+The tooltip saying so, *Right click: default*, appears only when the slider is
+off its default, and only after the mouse has rested on it for a moment.
+Otherwise it would hang on every slider the mouse crosses on its way down the
+page.
+
+Volume is left out on purpose. Its default is 100 %, and a stray click should
+not blow anyone's ears off.
 
 ## The stutter: three causes, each hiding the next
 
