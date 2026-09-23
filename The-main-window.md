@@ -1,7 +1,8 @@
 # The main window
 
-`src/window_win32.cpp`, `src/app.cpp` (`DrawContextMenu`, `DragBorderlessWindow`,
-`Tick`), `src/render/video_renderer.cpp` (`PictureSizeAt`)
+`src/window_win32.cpp`, `src/tray_win32.cpp`, `src/app.cpp` (`DrawContextMenu`,
+`DragBorderlessWindow`, `Tick`, `BuildTrayMenu`),
+`src/render/video_renderer.cpp` (`PictureSizeAt`)
 
 The preview window is an ordinary window by default: title bar, frame, sized by
 hand. Everything below is an option on top of that, and none of it touches the
@@ -126,3 +127,32 @@ of the record button. Screen readers get *Recording* as its description.
 - **It is driven from `Tick`**, compared against the recorder's state every
   frame, so it also goes when a recording ends by itself, such as before the
   drive fills up.
+
+## The tray icon
+
+An icon in the notification area holds **quick actions**, for what the context
+menu has grown too full to reach quickly. **Left click** brings the window
+forward, **right click** opens the menu.
+
+By default the menu has recording, both screenshots (file and clipboard), both
+output folders and the settings. Under *Settings → Display → Notification area*
+more can be ticked: fullscreen, always on top, borderless, mute, freeze, the
+virtual camera, the profiles as a submenu and restarting the capture. The icon
+itself can be switched off there too.
+
+- **Nothing hides into the tray.** The window keeps its taskbar button whether
+  the icon is on or not.
+- **Windows 11 puts new icons into the overflow** behind the arrow. Dragging it
+  onto the taskbar, or switching it on in the taskbar's settings, keeps it in
+  sight.
+- **The icon runs on its own thread.** A tray menu is a modal loop; on the main
+  thread it would stop the picture for as long as it is open. Picks come back
+  through a queue and are carried out on the main thread.
+- **While recording** the tooltip says so, and the record entry stops it.
+- **The menu follows the app's theme**, dark or light.
+- **Explorer forgets tray icons when it restarts.** `TaskbarCreated` is sent
+  then, and the icon is put back. (Untested, as with the red dot.)
+- **The virtual camera entry** opens the settings instead while the camera is
+  not installed, since installing it needs a UAC prompt.
+- `src/tray.h` holds the icon and its menu as plain data; only
+  `src/tray_win32.cpp` knows Windows.
