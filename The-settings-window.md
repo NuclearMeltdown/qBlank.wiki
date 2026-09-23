@@ -587,3 +587,11 @@ But any immediate-mode or retained-mode UI sharing a device with a latency-tuned
 swap chain hits the same three issues: the present ordering, the device-wide
 frame latency, and Windows' modal loop. A different framework would have hidden
 the first, made no difference to the second, and hit the third identically.
+
+Swapping it out has no upside either. Qt would multiply the size of a 2.7 MB
+program, and the other small ones (Nuklear, microui) do less than ImGui does.
+ImGui draws into the same swap chain as the picture, with no second window and
+no second compositor pass. What it lacks (right-to-left text, screen readers, a
+native look) is nothing qBlank needs. Since 1.92 it also loads every glyph the
+font has on demand, so a language with its own script is a matter of a font,
+not a framework.
