@@ -111,6 +111,26 @@ An older CapView reads both sentinels as *highest available*, because it tests
 only `fps <= 0`. That is precisely the behaviour it always had, so a profile
 written here stays readable there.
 
+### A resolution that does not fit
+
+A standard change releases the size on its own. What is left is a size picked
+by hand or brought along in an old profile: 720x480 on a PAL source, 720x576 on
+NTSC, 1080p on composite. The card then scales the lines, and the picture comes
+out soft or with bars, with nothing saying why.
+
+`App::ResolutionMismatchLines()` catches that without looking at the picture: it
+compares the height against the raster of the locked standard. Full and half
+both fit (576 or 288, 480, 486 or 240). It reports only when:
+
+- the input is analogue and the standard is locked, with no search under way;
+- the card actually offers a fitting size for the pixel format — otherwise
+  there is nothing to point at.
+
+After three seconds of it a toast appears once, and the **Source** tab shows a
+note under the resolution with a **Use 720x576** (or whatever fits) button. The
+button also puts a fixed frame rate back to the standard's own, as
+`ReleaseStandardBoundFormat()` does.
+
 ## The crossbar
 
 Cards with multiple physical inputs expose an `IAMCrossbar`, found through
