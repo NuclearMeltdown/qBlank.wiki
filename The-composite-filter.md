@@ -260,10 +260,12 @@ few pixels across; a picture that is really moving moves in broad shapes.
 float reach = clamp(gCarrierPeriod, 1.0, 6.0);          // half of two carrier cycles
 for (int dy = -1; dy <= 1; ++dy)
   for (int dx = -whole - 1; dx <= whole + 1; ++dx) {    // edges weighted by `frac`
-    s0 += GateSampleAt(q, 0) * w; …                      // R, G and B, per frame
+    r0 += GateSampleAt(q, 0) * w; …                      // R, G and B, per frame
+    // after each line: s += r; the centre line (dy == 0) is kept as c
   }
-float3 d = (max(max(s0, s1), max(s2, s3)) - min(min(s0, s1), min(s2, s3))) * inv;
-float moved = max(d.x, max(d.y, d.z));
+float3 d = (max(max(s0, s1), max(s2, s3)) - min(min(s0, s1), min(s2, s3))) / (3.0 * width);
+float3 e = (max(max(c0, c1), max(c2, c3)) - min(min(c0, c1), min(c2, c3))) * (0.7 / width);
+float moved = max(max(d.x, max(d.y, d.z)), max(e.x, max(e.y, e.z)));
 return 1.0 - saturate((moved - gMotionSlack) * gMotionSlope);
 ```
 
@@ -272,6 +274,14 @@ samples weighted by how much of them it covers, like `BoxLuma()`. A box that
 wide has a null right on the carrier, on every standard, so the shimmer averages
 itself away before it is ever asked about. It also spans **three lines**: the
 crawl has no correlation from one line to the next and movement does.
+
+Three lines alone are blind to the thinnest things there are: a line one pixel
+high that appears or disappears shows at a third of its contrast. That left the
+rim of a menu's selection ring standing for about three frames after the ring
+had moved on, as a trail. So the **centre line is asked on its own** as well, at
+0.7 of what it reads: nearly all of a thin line, but little enough of the crawl
+a single line lets through that the three lines keep most of their gain. Its
+reading is kept aside in the same loop and costs no load of its own.
 
 The gate reads R, G and B and takes whichever moved furthest. A yellow caption
 with a red outline moves its red channel by four fifths of the range and its
@@ -288,8 +298,13 @@ background):
 
 | | Crawl kept, hardest 5 % of the still picture | Area ghosting > 6 levels | Worst ghost |
 |---|---|---|---|
-| off, before → now | 3.2 % → 1.1 % | 3.1 % → 2.9 % | 35 → 33 levels |
-| on, before → now | 14 % → 7 % | 0.93 % → 0.76 % | 34 → 26 levels |
+| off, before → now | 3.2 % → 2 % | 3.1 % → 1.9 % | 35 → 27 levels |
+| on, before → now | 14 % → 10 % | 0.93 % → 0.61 % | 34 → 20 levels |
+
+"Before" is the seven samples on one line, "now" is three lines plus the centre
+line on its own, with *off* fully closed at 18 levels instead of 23. Three lines
+without the centre line kept more of the crawl back (1.1 % and 7 %), but left
+the trails described above.
 
 Cost: 84 loads per pixel on PAL instead of 28 (108 on NTSC), in the same pass
 over the same frames. No added latency.
@@ -305,7 +320,7 @@ a better default.
 
 | | Slack | Fully closed at | What you get |
 |---|---|---|---|
-| **off** — crawl first | 5 levels | 23 levels | slow, low-contrast movement is averaged with three older copies of itself: a trail |
+| **off** — crawl first | 5 levels | 18 levels | slow, low-contrast movement is averaged with three older copies of itself: a trail |
 | **on** — ghosting first | 4 levels | 9 levels | moving edges stay clean; slow areas keep some crawl, where the demodulator picks the work back up |
 
 **The slack is not a sensitivity setting.** It is the noise floor of the
@@ -314,7 +329,7 @@ switch on and off on a still picture, which gains nothing and looks worse than
 either operating point. With three lines averaged the floor is lower, so *on*
 lets go one level earlier: that costs less crawl than it saves ghosting.
 
-The flank is the real difference. Between 9 and 23 levels lies exactly the band
+The flank is the real difference. Between 9 and 18 levels lies exactly the band
 of slow, low-contrast movement where the trail becomes visible.
 
 ## The spatial half: synchronous demodulation
