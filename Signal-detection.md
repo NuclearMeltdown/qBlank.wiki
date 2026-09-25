@@ -1,7 +1,7 @@
 # Signal detection and the empty state
 
-`src/render/video_renderer.cpp` (`AnalyzeSignal`), `src/app.cpp`
-(`HaveLiveSignal`, `LoadIdleIcon`), `src/ui/overlay.cpp` (`DrawIdleScreen`)
+`src/render/video_renderer.cpp` (`AnalyzeSignal`), `src/app_source.cpp`
+(`HaveLiveSignal`), `src/app_ui.cpp` (`LoadIdleIcon`), `src/ui/overlay.cpp` (`DrawIdleScreen`)
 
 ## Why "are frames arriving" is the wrong question
 

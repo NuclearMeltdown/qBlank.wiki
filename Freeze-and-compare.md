@@ -1,7 +1,7 @@
 # Freeze and compare
 
 `src/app.cpp` (`ToggleFreeze()`, `ToggleCompare()`, `ChooseCompare()`,
-`ToggleBypass()`, `DragCompareDivider()`), `src/render/shaders.h`
+`ToggleBypass()`), `src/app_ui.cpp` (`DragCompareDivider()`), `src/render/shaders.h`
 (`CompareRaw()`)
 
 ![A GameCube title screen split down the middle by a white line: the filters off on the left half, on on the right](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/compare-split.jpg)

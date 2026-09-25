@@ -1,6 +1,7 @@
 # High dynamic range
 
-`src/render/shaders.h`, `src/render/video_renderer.cpp`, `src/render/d3d_context.cpp`
+`src/render/shaders.h`, `src/render/video_renderer.cpp`, `src/render/display_win32.cpp`,
+`src/render/display_vulkan.cpp`
 
 ![The HDR tab](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/settings-hdr.png)
 
@@ -138,9 +139,10 @@ spline above it, so highlights compress instead of clipping to a flat white.
 
 ### An HDR screen: scRGB
 
-`D3DContext::SetHdrOutput()` switches the swap chain to
+`SetHdrOutput()` switches the swap chain to
 `DXGI_FORMAT_R16G16B16A16_FLOAT` with `DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709`
-— half float, linear, **1.0 fixed at eighty nits by definition**. Highlights
+— half float, linear, **1.0 fixed at eighty nits by definition**. On Vulkan it is
+`R16G16B16A16_SFLOAT` with `EXTENDED_SRGB_LINEAR`, the same scRGB. Highlights
 simply carry on past one; the only work in the shader is a scale.
 
 `RefreshDisplayCapability()` asks the output's `DXGI_OUTPUT_DESC1` whether the
