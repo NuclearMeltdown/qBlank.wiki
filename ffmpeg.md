@@ -46,10 +46,40 @@ qBlank.exe --fetch-ffmpeg
 2. **Downloads the archive**, reporting progress where the server supplies a
    content length and a negative progress where it does not.
 3. **Verifies SHA-256** with `BCrypt`, streaming the file rather than loading it.
-4. **Extracts only `ffmpeg.exe`** and deletes the archive.
+4. **Extracts only `ffmpeg.exe`** into a folder of its own (`ffmpeg\new`),
+   deletes the archive, then swaps it in: the old `ffmpeg.exe` is renamed to
+   `ffmpeg.exe.old`, the new one takes its name. A running program cannot be
+   written over but can be renamed, so this also works during a recording or a
+   remux. Whatever could not be removed yet is cleared at the next start or
+   download.
+
+After a download ffmpeg is located again, once no recording or encoder test is
+running. That shows the new version and, through the signature, drops the
+encoder test of the old build.
 
 `StartVersionCheck()` asks the server which version it would deliver without
-downloading anything, on the same worker.
+downloading anything, on the same worker. The version comes from the redirect of
+the stable URL, which names the file it points at
+(`ffmpeg-9.0.2-essentials_build.zip`).
+
+## Updating it
+
+The check compares that version with the release number of the ffmpeg in use,
+read from `ffmpeg -version` (`9.0.1`, or `n7.1.1` from other builds). A git
+build writes a date or a commit count there instead and is never offered an
+update, because there is no release to compare it with.
+
+- **Settings:** when a newer release is out, the version shows in amber and the
+  button reads **Update to X**. For an ffmpeg that qBlank did not download
+  itself (PATH, a custom path) the note says to update it where it came from.
+- **At startup:** with "Check for updates at startup" on, and only for the
+  ffmpeg in qBlank's own `ffmpeg` folder, the check runs next to the one for
+  qBlank. A newer release raises a popup once per session: **Update** or
+  **Later**. Hidden while the download runs, the result comes as a toast.
+- **A new major version** adds a note to make a short test recording. Point
+  releases are fixes; major ones are where ffmpeg removes or renames options
+  (`-vsync` went in 7.0), and the encoder test only catches a missing encoder,
+  not a changed option.
 
 ### Why downloading rather than bundling
 
