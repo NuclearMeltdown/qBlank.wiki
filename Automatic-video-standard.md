@@ -479,7 +479,8 @@ anything apart. Three attempts come to nothing, the check gives up (*probably
 black and white*), and the card stays on NTSC even when the most colourful race
 is running ten seconds later.
 
-The measurement that would show it keeps running anyway, every eighth frame. So
+The measurement that would show it keeps running anyway, every eighth frame, on
+analogue sources; on a digital one nothing reads it, so it does not run. So
 since 5.2 the settled standard is read along with it, without touching the
 standard. Reading it costs a few comparisons every three seconds. Three findings
 count, and each one on its own belongs to a wrong standard:
