@@ -257,15 +257,42 @@ What separates them is not amount but **scale**. The shimmer is a fine pattern a
 few pixels across; a picture that is really moving moves in broad shapes.
 
 ```hlsl
-for (int dx = -3; dx <= 3; ++dx) { s0 += LumaFrameAt(…, 0); … }   // seven samples
-float mhi = max(max(s0, s1), max(s2, s3)) * 0.142857;
-float mlo = min(min(s0, s1), min(s2, s3)) * 0.142857;
-return 1.0 - saturate((mhi - mlo - gMotionSlack) * gMotionSlope);
+float reach = clamp(gCarrierPeriod, 1.0, 6.0);          // half of two carrier cycles
+for (int dy = -1; dy <= 1; ++dy)
+  for (int dx = -whole - 1; dx <= whole + 1; ++dx) {    // edges weighted by `frac`
+    s0 += GateSampleAt(q, 0) * w; …                      // R, G and B, per frame
+  }
+float3 d = (max(max(s0, s1), max(s2, s3)) - min(min(s0, s1), min(s2, s3))) * inv;
+float moved = max(d.x, max(d.y, d.z));
+return 1.0 - saturate((moved - gMotionSlack) * gMotionSlope);
 ```
 
-Seven horizontal samples is a little over two cycles of the colour subcarrier, so
-the shimmer averages itself away before it is ever asked about, and real movement
-comes through untouched. Then a slack, and a flank.
+The window is **exactly two cycles of the subcarrier** wide, with the edge
+samples weighted by how much of them it covers, like `BoxLuma()`. A box that
+wide has a null right on the carrier, on every standard, so the shimmer averages
+itself away before it is ever asked about. It also spans **three lines**: the
+crawl has no correlation from one line to the next and movement does.
+
+The gate reads R, G and B and takes whichever moved furthest. A yellow caption
+with a red outline moves its red channel by four fifths of the range and its
+brightness by a quarter.
+
+Up to 2026-09 the window was a flat seven samples on one line, taken for "a
+little over two cycles". On PAL two cycles are 6.09 samples, and seven let
+**14 %** of the crawl through (9 % on NTSC). With *Avoid ghosting* on, the steep
+gate read that leak as movement and let go on the most detailed parts of a still
+picture. More crawl stayed there with the option on than off.
+
+Simulated on 152 recorded PAL frames (a held picture next to a scrolling
+background):
+
+| | Crawl kept, hardest 5 % of the still picture | Area ghosting > 6 levels | Worst ghost |
+|---|---|---|---|
+| off, before → now | 3.2 % → 1.1 % | 3.1 % → 2.9 % | 35 → 33 levels |
+| on, before → now | 14 % → 7 % | 0.93 % → 0.76 % | 34 → 26 levels |
+
+Cost: 84 loads per pixel on PAL instead of 28 (108 on NTSC), in the same pass
+over the same frames. No added latency.
 
 ### Avoid ghosting
 
@@ -278,16 +305,17 @@ a better default.
 
 | | Slack | Fully closed at | What you get |
 |---|---|---|---|
-| **off** — crawl first | 5 levels | 26 levels | slow, low-contrast movement is averaged with three older copies of itself: a trail |
-| **on** — ghosting first | 5 levels | 9 levels | moving edges stay clean; slow areas keep some crawl, where the demodulator picks the work back up |
+| **off** — crawl first | 5 levels | 23 levels | slow, low-contrast movement is averaged with three older copies of itself: a trail |
+| **on** — ghosting first | 4 levels | 9 levels | moving edges stay clean; slow areas keep some crawl, where the demodulator picks the work back up |
 
-**The slack does not move, deliberately.** Five levels out of 255 is not a
-sensitivity setting — it is the card's noise floor. Setting it to zero was tried
-and is wrong: it makes the filter switch on and off on a still picture, which
-gains nothing and looks worse than either operating point.
+**The slack is not a sensitivity setting.** It is the noise floor of the
+measurement. Setting it to zero was tried and is wrong: it makes the filter
+switch on and off on a still picture, which gains nothing and looks worse than
+either operating point. With three lines averaged the floor is lower, so *on*
+lets go one level earlier: that costs less crawl than it saves ghosting.
 
-Only the flank moves. Between 9 and 26 levels lies exactly the band of slow,
-low-contrast movement where the trail becomes visible.
+The flank is the real difference. Between 9 and 23 levels lies exactly the band
+of slow, low-contrast movement where the trail becomes visible.
 
 ## The spatial half: synchronous demodulation
 
