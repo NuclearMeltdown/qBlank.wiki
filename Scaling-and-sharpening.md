@@ -125,7 +125,8 @@ picture.
 
 The same number also feeds the [square pixels](#square-pixels) aspect mode.
 Here it decides where the edges sit; there it decides what shape the picture
-is.
+is. Unticking **Snap edges to the grid** keeps the shape and drops the
+snapping; see [below](#shape-without-snapping).
 
 ## Integer scaling
 
@@ -224,6 +225,18 @@ anything off any more: with no number given, square pixels falls back to the
 card's own samples — 668 across, 448 down, 1,49. That is not a fallback so much
 as the question the mode asks, taken literally, and it is what integer scaling
 did on every source until 3.6.2.
+
+On an analogue source those samples are never square: 720 across 576 lines is
+narrower than 4:3, 720 across 480 wider. The settings window says so in amber
+under the aspect ratio and points to *Source* for 4:3, or to *Source width*.
+
+### Shape without snapping
+
+*Snap edges to the grid*, under *Source width*, is on by default. Off, the
+number only sets the shape for square pixels; the picture goes through the
+scaling filter as if no width were given. It is for those who want the shape
+but not the grid mapping. `nativeSnap` in `ImageSettings`; the renderer then
+hands the shader 0 instead of the width.
 
 AmaRecTV calls this state "not appoint". qBlank calls it **not specified**,
 which is the same thought in English that reads.
