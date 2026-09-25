@@ -91,6 +91,11 @@ front and given `kStandardPreferredSeconds` (2 s) instead of the ordinary
 window. A console that is restarting or changing mode needs a moment before
 anything stable comes out of it.
 
+**Only on an analogue input.** A card with both kinds of input still reports its
+analogue standards while it sits on HDMI, and until 5.2.1 the search ran there
+too. It found nothing and left the analogue decoder on NTSC M. Now an input set
+to Digital, or one the card reports as digital, gets no search at all.
+
 ### The deadlines, and what they are worth
 
 `kStandardSettleSeconds` is what an ordinary candidate gets to show a lock.
@@ -122,11 +127,11 @@ count never locks at all — it only sits out the deadline.** Eight candidates a
 their first tenth of a second.
 
 So the list is walked twice. The first pass gives every candidate
-`kStandardFastSeconds` (**0.6 s**) and accepts that it may miss a slow lock; if
-it finds nothing, the second pass walks the same list with the full deadline.
-Nothing is ever discarded for good — what the fast pass leaves behind, the
-patient one picks up — and the worst case grows only by the length of the fast
-pass, 4.8 s.
+`kStandardFastSeconds` (**0.8 s**, 0.6 s before 5.2.1) and accepts that it may
+miss a slow lock; if it finds nothing, the second pass walks the same list with
+the full deadline. Nothing is ever discarded for good — what the fast pass
+leaves behind, the patient one picks up — and the worst case grows only by the
+length of the fast pass, 6.4 s.
 
 The 0.6 s comes out of the same series of measurements as the deadline above.
 Six real locks:
@@ -145,6 +150,17 @@ delivering yet loses the fast pass regardless — at that moment the *correct*
 standard does not lock either, whether you give it 0.6 or 1.25 s — and it is
 caught by the second pass. What the fast pass is there to win is the commonest
 case of all, a running console switched between 50 and 60 Hz.
+
+**Why it is 0.8 s now.** On 25.09 PAL B missed 0.6 s on a running Switch right
+after an input change, and SECAM B locked next. The patient pass would have
+caught PAL B, but it never came, because a lock ends the search. Two changes
+since 5.2.1:
+
+- The fast pass gives 0.8 s.
+- **A lock proves the line count, not the standard.** A standard earlier in the
+  list with the same lines only failed the deadline. So after a lock qBlank sets
+  the standard that comes first for that line count, and the colour check then
+  says whether it is right.
 
 Between the two passes there is **no back-off and no parking**. Both of those
 belong at the end of the *search*, not in its middle: the pause is the answer to
@@ -442,6 +458,28 @@ This is worth about three seconds: on 31.08. at 05:24 the round was discarded at
 39.908 with PAL 60 reading 0.194 and darks 0.107, both well inside the
 thresholds, and the repeat at 42.573 established exactly what had already been
 on the line.
+
+### When every candidate has tinted darks
+
+Then it is the scene. On 25.09 a blue background on a Switch in PAL B put every
+standard over the dark threshold. Nothing decided, the watch reopened the
+round six times, and once SECAM B was left standing: its blue cast suits a blue
+picture. Compared pair by pair on the same scene, the darks still separate:
+
+| Standard | Colour | Dark regions |
+|---|---|---|
+| **PAL B** (correct) | 0.297 – 0.315 | 0.221 – 0.266 |
+| SECAM B | 0.412 – 0.426 | 0.397 – 0.405 |
+
+Since 5.2.1 there is a third stage for this case. The wrong carrier has to have
+at least 1.3× as much in the darks (`kTintedCleanerBy`), and its extra in the
+darks has to be at least 1.25× its extra in colour (`kTintedExtraInShadows`):
+the added colour sits exactly where none belongs. Measured was 1.48 for both.
+NTSC 4.43 against PAL 60 does not fall under it, because there the wrong
+standard shows less everywhere.
+
+After a comparison like this the watch does not open another round
+(`colourCompared_`). The blue scene settled on PAL B in 1.5 s.
 
 ### When nothing decides
 

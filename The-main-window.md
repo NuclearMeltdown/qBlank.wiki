@@ -23,6 +23,10 @@ at 2× gets 480 lines of picture, not 480 lines of window.
 - **A rotated picture** takes the factor on its width instead, because that is
   where the source's lines now run.
 - **The toolbar is added on top**, so the picture gets the size, not the window.
+
+**Statistics** opens a submenu with Compact, Normal and Full. Picking a level
+shows the statistics at that level; picking the level that is already on hides
+them. **F1** shows and hides them at the level last chosen.
 - **A size that does not fit the work area is greyed out**, measured with the
   frame the restored window would have. The window is moved back onto the
   screen if the new size would hang off its edge.

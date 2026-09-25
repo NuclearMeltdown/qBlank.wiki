@@ -431,3 +431,27 @@ or guessed, and measurements are what a reinitialise is entitled to discard.
 Verified on the running card: the standard drops to **Automatic**, the automatic
 search finds **PAL D** again on its own, the decoder relocks, and the picture
 never stops.
+
+### Changing the input
+
+A different input is a different source, not just a different route. Until
+5.2.1 a change of input only switched the routing, and the old format stayed:
+HDMI ran at 720×576, the standard search ran on the HDMI input, and composite
+afterwards stayed black until the card was reinitialised by hand. Now a change
+of input takes the same path as the button: the resolution is searched again,
+the standard search starts over and the graph is rebuilt. A standard someone
+chose by hand is kept.
+
+### Closing the whole card
+
+The driver of the SA7160 sets the card up afresh only once **every** handle to
+it is closed, the audio filter included. Before 5.2.1 a rebuild left the card's
+sound running, so the driver never saw the card close. HDMI after composite
+could stay green through every reinitialise, and only restarting qBlank helped:
+it was the only way the sound went down as well.
+
+`App::StopCapture` now stops the sound first, drops the reference the driver's
+own dialog holds (`DevicePropertyPages::Reap`, once that dialog is closed) and
+then the video. The sound comes back with the new graph. How to tell it works:
+between *input set* and *capture running* the log now shows about 450 ms, as at
+program start, where it used to show 16 ms.
