@@ -146,6 +146,17 @@ hardware filtering can smear anything before it is meant to. Sampling with a
 filter enabled would interpolate across the chroma subsampling boundary, which
 is a colour error, not a softness.
 
+### Chroma between samples
+
+In 4:2:2 and 4:2:0 a colour sample sits on every even pixel, and the odd pixel
+lies halfway between two of them. On a **digital** source the odd pixel takes
+the midpoint of its two samples. Its colour edges are as sharp as its
+brightness, and copying the left sample moved each of them half a pixel and
+turned it into a step. An **analogue** source keeps the copy: composite colour
+has no edges that sharp, and every composite filter was measured on it. Only
+the clean pass's own fetch does this, one branch on a constant, so the
+deinterlacers' many fetches compile exactly as before.
+
 ## The render loop
 
 `App::Run` in `src/app_frame.cpp` waits on the sink's frame event with a timeout, and
