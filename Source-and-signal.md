@@ -126,10 +126,26 @@ both fit (576 or 288, 480, 486 or 240). It reports only when:
 - the card actually offers a fitting size for the pixel format — otherwise
   there is nothing to point at.
 
-After three seconds of it a toast appears once, and the **Source** tab shows a
-note under the resolution with a **Use 720x576** (or whatever fits) button. The
-button also puts a fixed frame rate back to the standard's own, as
-`ReleaseStandardBoundFormat()` does.
+After three seconds of it, what happens depends on **Match the resolution to the
+video standard** in the Source tab. It is on by default and only shown for an
+analogue input.
+
+- **On:** `App::ApplyFittingResolution()` sets the fitting size itself and says
+  so in a toast (*Resolution matched to the video standard: 720x576*). A fixed
+  frame rate goes back to the standard's own, as `ReleaseStandardBoundFormat()`
+  does, because it was picked under the wrong size.
+- **Off:** a notice with **Fix** and **Ignore** stays on the picture until it is
+  answered. Fix does the same as the automatic path. Ignore takes it off the
+  picture for this size and this standard. Ticking the checkbox while the notice
+  is open counts as Fix.
+- **Either way**, the **Source** tab shows a note under the resolution with a
+  **Use 720x576** (or whatever fits) button, for as long as the size does not
+  fit, Ignore included.
+- When the fitting size is already set and the card still delivers another one,
+  no button can fix it. A toast then points to the Source tab once.
+
+The point of the notice is that a wrong size gets noticed on the picture, where
+it shows, and not by stumbling over it in the settings.
 
 ## The crossbar
 
@@ -196,7 +212,7 @@ one wire between brightness and colour:
 | Colour shimmer, Only where needed | yes | no | no |
 | Dot crawl (demodulator) | yes | no | no |
 | Restore bandwidth | yes | no | no |
-| Four-frame average | yes | yes | yes |
+| Average what stands still | yes | yes | yes |
 | Follow the movement | yes | yes | yes |
 | Colour round of the standard search | yes | yes | no |
 
@@ -215,11 +231,12 @@ into.
 
 The two that stay change what they say about themselves. The section is headed
 *Composite filter* on composite and *Noise* everywhere else, and the help behind
-the four-frame average, *Avoid ghosting* and *Follow the movement* is written
-twice: once about the subcarrier, once about noise alone. The code is identical
-either way — averaging four frames cancels the carrier, whose phase walks a
-four-frame sequence, *and* averages the noise out, and only the second half is
-left when there is no carrier. Leaving the composite wording in place made the
+*Average what stands still*, *Avoid ghosting* and *Follow the movement* is
+written twice: once about the subcarrier, once about noise alone. The code is
+identical either way. Averaging one crawl cycle cancels the carrier, whose phase
+walks that cycle, *and* averages the noise out. Only the second half is left when
+there is no carrier. Without a carrier no cycle is measured, and the average
+takes four frames. Leaving the composite wording in place made the
 remaining controls read as a dot-crawl filter with pieces missing, which is what
 they are not.
 

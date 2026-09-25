@@ -1,22 +1,24 @@
 # The settings window
 
-`src/ui/settings_host.cpp`, `src/ui/settings_window.cpp`, `src/app.cpp`
+`src/ui/settings_host.cpp`, `src/ui/settings_window.cpp`, `src/ui/ui_surface_win32.cpp`,
+`src/app_ui.cpp`
 
 The settings can be drawn over the picture or given a window of their own, which
 can then be moved to a second monitor or set beside the preview. The switch is
-under **Settings → Display**.
+under **Settings → General**.
 
-**The separate window is the default as of 2.0.** It has a Direct3D device of
-its own, so it is fully decoupled from the preview — nothing it does can affect
+**The separate window is the default as of 2.0.** It has a graphics device of
+its own (Direct3D 11 or Vulkan, whichever the main window runs on), so it is fully decoupled from the preview — nothing it does can affect
 the preview's pacing, and the preview's size and position do not constrain it.
 The embedded panel stays, and not only for taste: a window capture in OBS cannot
 see a second window.
 
 ## What the settings contain depends on the source
 
-Ten tabs of controls before a capture card has been chosen is not an offer, it
-is an obstacle. Until a device is selected there is nothing but the device
-picker, and the other nine tabs are not rendered at all. A **no device** entry in
+Eleven tabs of controls before a capture card has been chosen is not an offer, it
+is an obstacle. Until a device is selected there are only **General**, **Source**
+with the device picker, and **Updates**. The other eight tabs are not rendered at
+all. A **no device** entry in
 the dropdown makes that state reachable without editing the configuration by
 hand.
 
@@ -106,18 +108,19 @@ shared device was identified as the cause in the first place.
 
 ## How the settings are arranged
 
-Ten tabs, grouped by what a setting **affects** rather than by what it
-technically is.
+Eleven tabs, grouped by what a setting **affects** rather than by what it
+technically is. In screen order:
 
 | | |
 |---|---|
+| **General** | language, the settings window, appearance, tray, shortcuts, log |
 | **Source** | the card and the signal coming out of it |
 | **Picture** | what is done to that signal for viewing |
 | **HDR** | the whole subject, including what the outputs write |
 | **Audio** | playback, delay, levels, microphone |
+| **Display** | the picture window: graphics API, behaviour, volume readout, fullscreen |
 | **Recording** | everything that leaves qBlank as a file or a camera |
 | **Encoder** | ffmpeg, which encoder, and what it is told |
-| **Display** | the window, the theme, the language, the overlays |
 | **Keys** | |
 | **Profiles** | |
 | **Updates** | |
@@ -125,6 +128,43 @@ technically is.
 That distinction did real work. The switches deciding whether a recording, a
 screenshot or the virtual camera keeps its full range used to sit under Display —
 three tabs away from any of the three things they govern.
+
+**General was split off Display in 5.2** for the same reason. Display had grown
+into everything that was not about the signal: the language next to the
+fullscreen behaviour, the tray next to the volume readout. Now Display holds
+only what concerns the picture window, and General holds the program itself.
+General comes first and is there without a device, because the language is the
+first thing someone may need to change.
+
+**Graphics** in Display is a choice between Direct3D 11 and Vulkan. It applies at
+the next start. While the choice differs from the renderer that is running, a
+**Restart** button sits next to it. The restart saves the settings, ends the
+program and starts it again only once the card has been released. See
+[Latency](Latency#vulkan) for what Vulkan changes.
+
+### The tab strip
+
+ImGui's own tab bar squeezes the labels down to "…" once they stop fitting side
+by side. Eleven tabs at 150 % scaling do not fit side by side in a window of
+reasonable width, so labels like *Recording* read *Rec…*.
+
+Since 5.2 the strip is drawn by hand (`SettingsWindow::DrawTabStrip`):
+
+- One row while everything fits, with the labels at their own widths.
+- Otherwise as few rows as will do, with the tabs spread evenly over them and
+  each row stretched to the full width, the way the Windows tab control does it.
+- No label is ever cut.
+- The first time the settings window opens, it is widened to fit all tabs in one
+  row, if the screen has the room.
+
+**The layout follows a resize live.** While a window border is dragged, Windows
+runs its own modal loop. qBlank keeps the picture going from there, but up to 5.1
+the settings were not drawn in it, and the last frame sat stretched across the
+new size until the mouse was let go. Now `App::DrawSettingsFrame()` lays the
+dialog out and draws it again inside that loop, on every size change. Only when
+the size has actually changed, so moving the window still costs nothing. ImGui
+lays out from scratch every frame anyway, which is why a different UI framework
+would not have done this better.
 
 **Recording and Encoder are separate** because they answer different questions.
 *Where does the file go, how big, how often* is a decision about the recording;
@@ -320,8 +360,9 @@ queue and two swap chains, each present waited for the other's frame to retire.
 Measured: the dialog's present cost **8–14 ms** and the preview's **3 ms**. At a
 queue of three, both are **under a millisecond**.
 
-`D3DContext::SetFrameLatency(UINT)` raises the queue to three only while the
-dialog is on screen, because the rest of the time the short queue is the point.
+The fix at the time was `D3DContext::SetFrameLatency(UINT)`, which raised the
+queue to three only while the dialog was on screen, because the rest of the time
+the short queue is the point.
 
 The dialog's swap chain also uses `BufferCount = 3` and `ALLOW_TEARING` where
 supported (`swapchainFlags_` / `presentFlags_`).

@@ -1,6 +1,6 @@
 # Automatic video standard
 
-`src/app.cpp` (`UpdateVideoStandard`, `VerifyStandardColour`, `StartSignalWatch`),
+`src/video_standard_search.cpp` (`UpdateVideoStandard`, `VerifyStandardColour`, `StartSignalWatch`),
 `src/capture/dshow_util.cpp` (`AutoStandardCandidates`,
 `VideoStandardColourCandidates`, `VideoStandardColourSystem`)
 
@@ -468,6 +468,56 @@ stillness.
 If no measurement comes back at all within `kColourGiveUpSeconds` (10 s), the
 format has no readable chroma or too few frames are getting through. That is not
 an error, only a no.
+
+### After the decision: still watching
+
+Everything above decides once per standard. Up to 5.1 that was not enough in one
+place: when the one chance fell on a picture with nothing to decide. Double Dash,
+switched from 50 to 60 Hz, shows mostly black around Lakitu for a long time. The
+picture is lit enough to pass `kChromaLitWanted` but has too little colour to tell
+anything apart. Three attempts come to nothing, the check gives up (*probably
+black and white*), and the card stays on NTSC even when the most colourful race
+is running ten seconds later.
+
+The measurement that would show it keeps running anyway, every eighth frame. So
+since 5.2 the settled standard is read along with it, without touching the
+standard. Reading it costs a few comparisons every three seconds. Three findings
+count, and each one on its own belongs to a wrong standard:
+
+| Finding | Test |
+|---|---|
+| **Colour flips from line to line** | `kAltFlipping`, as in the round |
+| **Colour down into the blacks** | confident colour with tinted darks |
+| **A lit picture stays pale** | at least 30 % lit, colour below `kChromaPale` (0.025) |
+
+The third one is the delicate one, so it only applies to a standard that has
+never shown strong, plausible colour. A standard that has decoded properly once
+is not wrong on a snow track. The threshold sits below `kChromaSuspect`, because
+the question here is not "is this suspect" but "is this clear". On 29.08. the
+wrong standard measured 0.024 on snow and 0.013 in the desert, and the right one
+0.037 on the snow.
+
+- **Two windows in a row** (just under six seconds) are a finding. One window is
+  a picture; two are a state.
+- **Once per lock** the finding reopens the colour check, with the same window it
+  was found in.
+- **If the second check does not settle it,** switching is no longer the
+  automation's call. A notice on the picture says what it sees, with **Find
+  standard** and **Ignore**:
+  - *The colour flips from line to line — NTSC is probably wrong*
+  - *Hardly any colour under NTSC — the video standard may be wrong*
+
+  Find standard runs the same search as the button in the Source tab. Ignore
+  holds until the next lock. Tinted darks alone do not raise the notice: they
+  are the softest of the three findings, and a check that has just confirmed the
+  same standard has disproved them.
+- **Strong, plausible colour** at any point proves the standard, clears a notice
+  and ends the watch.
+
+The first pass of the round now also rejects colour that flips from line to
+line. On 31.08. NTSC 4.43 on a PAL 60 signal measured 0.099 colour with 0.031 in
+the darks. That passed both old tests, and the picture had the venetian-blind
+stripes of a missing PAL phase switch.
 
 ## What the picture says while the search runs
 

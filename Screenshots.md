@@ -1,7 +1,8 @@
 # Screenshots
 
 `src/record/screenshot.cpp`, `src/render/video_renderer.cpp`
-(`GrabStill`, `GrabStillHalf`), `src/render/d3d_context.cpp` (`GrabBackBuffer`)
+(`GrabStill`, `GrabStillHalf`), `src/render/display_win32.cpp` and
+`display_vulkan.cpp` (`GrabBackBuffer`)
 
 F10 by default, Ctrl+F10 for the clipboard. Written at **source resolution**,
 after crop, deinterlacing and rotation, and **before the interface is drawn** —
@@ -61,13 +62,13 @@ correct numbers that every program displays wrongly.
 `RenderFrame` has two grab points, and the setting decides which one fires.
 
 The default is immediately after `renderer_.Draw()` and before
-`ImGui_ImplDX11_NewFrame()`, which is why nothing of the interface can reach the
+`display_.NewUiFrame()`, which is why nothing of the interface can reach the
 file. The other is after the draw data has been rendered and before
-`d3d_.EndFrame()` — the only moment the back buffer holds the finished window,
+`display_.EndFrame()` — the only moment the back buffer holds the finished window,
 since under the flip model its contents are undefined once the present has
 happened.
 
-`D3DContext::GrabBackBuffer()` reads it through a staging texture and swizzles
+`GrabBackBuffer()` reads it through a staging texture and swizzles
 BGRA to RGBA. Alpha is **set** rather than carried over: what looks opaque on
 screen has to be opaque in the file.
 
@@ -117,6 +118,10 @@ so instead.
   otherwise hold it over the picture forever.
 - The first **three** such toasts say in a second line that they can be
   clicked. One click ends that for good.
+- **They never stack.** Since 5.2 two other toasts arriving within 1.5 s stand
+  one under the other instead of the second replacing the first before it could
+  be read — matching the resolution, then the crop that follows it. Only two
+  lines, and not with a file: its click belongs to exactly one message.
 
 `SHOpenFolderAndSelectItems` reuses an Explorer window that already shows the
 folder instead of opening another next to it. It wants a single-threaded

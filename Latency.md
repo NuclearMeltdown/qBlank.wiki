@@ -73,7 +73,7 @@ instead (see [Recording](Recording)).
 
 ## 3. Flip-model swap chain, one frame of queue
 
-`src/render/d3d_context.cpp`
+`src/render/display_win32.cpp`
 
 - `DXGI_SWAP_EFFECT_FLIP_DISCARD`
 - `IDXGIDevice1::SetMaximumFrameLatency(1)`
@@ -86,16 +86,51 @@ Two details are worth stating because both were found the hard way:
 **A sync interval of 0 without the tearing flag still blocks.** On a flip-model
 swap chain, DXGI treats "no vsync" as "no vsync *if you have told me you can
 tear*". Without `ALLOW_TEARING` on both the swap chain and the present call, the
-present waits for the next vertical blank anyway. `d3d_context.cpp` queries
+present waits for the next vertical blank anyway. `display_win32.cpp` queries
 `IDXGIFactory5::CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, …)` and
 records the answer in `tearingSupported()`.
 
 **`SetMaximumFrameLatency` applies to the device, not to a swap chain.** With
-one frame of queue and two swap chains — which happens when the settings live in
-their own window — each present waits on the other's frame to retire. That is
-covered on [The settings window](The-settings-window); the fix is
-`D3DContext::SetFrameLatency(UINT)`, which raises the queue to three while the
-second window exists and drops it back to one when it closes.
+one frame of queue and two swap chains — which happened when the settings lived
+in their own window on the same device — each present waited on the other's
+frame to retire. That is covered on [The settings window](The-settings-window).
+The settings window has its own device now, with its own queue of three
+(`ui_surface_win32.cpp`), and the picture's device keeps its queue of one.
+
+## Vulkan
+
+`src/render/display_vulkan.cpp`, `src/render/vulkan_device.cpp`,
+`src/render/render_passes_vulkan.cpp`
+
+Since 5.2 the picture can also be drawn with Vulkan, under **Settings → Display →
+Graphics**. Direct3D 11 stays the default and the fallback. The Vulkan backend
+draws the same passes with the same shaders, compiled to SPIR-V at build time,
+and keeps the same rules:
+
+- **Two swapchain images**, or the driver's minimum if it is higher.
+- **`IMMEDIATE` when VSync is off**, the Vulkan word for tearing. `MAILBOX` only
+  if the driver has no `IMMEDIATE`, with a warning in the log. `FIFO` with VSync.
+- **One frame in flight.** One command buffer with one fence; the next frame's
+  commands wait for the previous submission.
+- **A longer chain kept to one frame ahead.** With more than two images, the
+  acquire first waits up to 100 ms for the previous present, through
+  `VK_KHR_present_wait` where the device has it.
+
+Measured on the analogue card at 576i, deinterlaced to 50 frames a second. The
+second field of every frame is drawn 20 ms after the first, which pulls the mean
+frame age up to about 11 ms:
+
+| Build | Mean frame age |
+|---|---|
+| 5.1.0, Direct3D 11 | 11.3 ms |
+| 5.2, Direct3D 11 | 11.3 ms |
+| 5.2, Vulkan | 10.7 ms |
+
+Vulkan is a little ahead, but not by enough to make it the default. Direct3D 11
+has years of drivers behind it, and the first start compiles its shaders once and
+then reads them from a cache. `vulkan-1.dll` is delay-loaded, so a PC without a
+Vulkan loader still starts, on Direct3D 11. If Vulkan fails to come up for any
+reason, the program starts on Direct3D 11 and says why in the log.
 
 ## 4. Format conversion on the GPU
 
@@ -113,7 +148,7 @@ is a colour error, not a softness.
 
 ## The render loop
 
-`App::Run` in `src/app.cpp` waits on the sink's frame event with a timeout, and
+`App::Run` in `src/app_frame.cpp` waits on the sink's frame event with a timeout, and
 draws when one of three things is true:
 
 ```cpp

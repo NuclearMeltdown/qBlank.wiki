@@ -5,14 +5,23 @@
 - **Visual Studio 2022** with the Desktop C++ workload
 - **CMake** (the one that ships with Visual Studio is used automatically)
 
-No external dependencies. Dear ImGui is vendored in `third_party/`; everything
-else is a Windows SDK library.
+- **Vulkan SDK**, optional, for the [Vulkan renderer](Latency#vulkan): its
+  headers, the loader's import library and `dxc` for SPIR-V
+
+Dear ImGui is vendored in `third_party/`; everything else is a Windows SDK
+library.
+
+`build.bat` takes the SDK from `VULKAN_SDK`, or else from a `VulkanSDK\<version>`
+folder next to the repository, which the installer can be pointed at without
+touching the environment. Without one the build warns and makes a Direct3D 11
+only program; `-DQBLANK_VULKAN=OFF` does the same on purpose. The released
+executable has both.
 
 ```bash
 build.bat
 ```
 
-The result is `qBlank.exe` in the repository root, just under 2 MB, linked against
+The result is `qBlank.exe` in the repository root, about 2.4 MB, linked against
 the static CRT so it runs without redistributables.
 
 | Command | |

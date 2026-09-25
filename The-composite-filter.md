@@ -7,8 +7,8 @@
 ![The same GameCube frame over composite, filter off and filter on](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/composite-before-after.png)
 
 *A GameCube over composite at 576i. Left, the filter off: dot crawl beads along
-every letter edge and crawls across the colour bars. Right, the four-frame
-average. The crop is not chosen by eye — it is where the measured difference
+every letter edge and crawls across the colour bars. Right, the average of what
+stands still. The crop is not chosen by eye — it is where the measured difference
 between the two frames is largest across the parts of the picture that stand
 still.*
 
@@ -20,7 +20,7 @@ adds two more defects that are not crosstalk at all:
 | Artefact | What it is | Where it lives | Control |
 |---|---|---|---|
 | **Rainbow shimmer** | dense brightness detail the decoder mistook for colour | the chroma | Colour shimmer, Only where needed |
-| **Dot crawl** | the colour subcarrier leaking into brightness | the luma | Four-frame average, Dot crawl |
+| **Dot crawl** | the colour subcarrier leaking into brightness | the luma | Average what stands still, Dot crawl |
 | **Noise** | everything an analogue chain picks up | both | Follow the movement |
 | **Rolled-off top end** | the band the encoder and decoder taper towards the subcarrier | the luma | Restore bandwidth |
 
@@ -31,7 +31,7 @@ composite. Rainbow shimmer, dot crawl and the rolled-off top end are all
 consequences of the one shared wire; S-Video and component do not have it, so on
 those inputs the three are hidden and their stored values cleared rather than
 offered as a trade of sharpness for nothing. Noise is the exception — every
-analogue chain picks it up — so the four-frame average and Follow the movement
+analogue chain picks it up — so the average and Follow the movement
 stay wherever the source is analogue, under the heading *Noise* and with the
 carrier half of their explanation dropped. Which cable is in use cannot be read
 off most cards and is therefore asked; see
@@ -155,17 +155,21 @@ itself and greys out when the slider leaves zero). Without it the demodulator
 works over the still parts of the picture as well, paying sharpness there for
 something that is free.
 
-## The temporal half: four-frame averaging
+## The temporal half: averaging one crawl cycle
 
 ```hlsl
 float3 TemporalDelta(int x, int row) {
   float3 f0 = FetchRgbFrame(int2(x, row), 0);
-  …
-  return (f0 + f1 + f2 + f3) * 0.25 - f0;
+  float3 sum = f0 + FetchRgbFrame(int2(x, row), 1);
+  if (gCrawlCycle >= 3) sum += FetchRgbFrame(int2(x, row), 2);
+  if (gCrawlCycle >= 4) sum += FetchRgbFrame(int2(x, row), 3);
+  return sum / (float)gCrawlCycle - f0;
 }
 ```
 
-### Why four frames and not two
+The checkbox is called **Average what stands still**.
+
+### Why the cycle and not a fixed number
 
 The number came off the card, not out of a textbook. Measured on a PAL-60
 console, the mean frame-to-frame difference of a still picture:
@@ -174,32 +178,70 @@ console, the mean frame-to-frame difference of a still picture:
 |---|---|---|---|---|
 | Mean difference | 1.91 | 2.62 | 1.90 | **0.78** |
 
-A clean four-frame cycle. Averaging two frames therefore cancels nothing — it
-picks two arbitrary points of that cycle. Averaging four covers it exactly, and
-what is left is the picture.
+That is a clean four-frame cycle. Averaging two frames cancels little, because it
+picks two points of that cycle. Averaging four covers it exactly, and what is left
+is the picture.
 
 This half costs no sharpness at all. Analogue noise, being uncorrelated between
 frames, goes the same way for free.
 
-### Four covers every standard
+Up to 5.1 the filter averaged four frames for every source. That covers PAL
+(270° per frame), PAL-M (90°) and textbook NTSC (180°, back after two). It
+does not cover a console that picks its own clock and lands on a cycle of three:
 
-A console generates its line timing and its subcarrier from the same clock, so
-the phase walk per frame is a fixed fraction of a turn, and which fraction
-depends on the **colour system** rather than on the frame rate:
+| Cycle of the source | Left over 2 frames | over 3 | over 4 |
+|---|---|---|---|
+| 2 | **0.00** | 0.33 | **0.00** |
+| 3 | 0.50 | **0.00** | 0.25 |
+| 4 | 0.71 | 0.33 | **0.00** |
 
-| | Phase per frame | Sequence | Left after 2 frames | after 4 |
-|---|---|---|---|---|
-| PAL B/G/I, 50 Hz | 270° | 4 frames | 0.71 | **0.00** |
-| PAL-60 | 270° (measured) | 4 frames | 0.71 | **0.00** |
-| PAL-M | 90° | 4 frames | 0.71 | **0.00** |
-| NTSC-M | 180° | 2 frames | 0.00 | **0.00** |
+Since 5.2 the renderer measures the cycle of whatever is plugged in, and the
+shader averages over exactly that. Until a cycle is measured, it averages four.
 
-So a 50 Hz PAL console behaves exactly like the 60 Hz one this was built against
-— same colour system, same four-frame walk — and NTSC repeats twice as fast,
-which four frames also covers.
+### Measuring the cycle
 
-The only difference 50 Hz makes is that four frames span 160 ms instead of 133,
-so the "nothing is moving here" judgement has to hold for a little longer.
+`VideoRenderer::SampleCrawl`, `AnalyzeCrawl`, `JudgeCrawl`.
+
+- **Sites.** A grid of 40 × 32 sites inside the picture. At each one the luma row
+  is folded against cosine and sine of the carrier over a Hann window of about
+  two carrier periods. The result is a phasor: its length says how much carrier
+  is there, its angle in which phase.
+- **Distances.** The phasors of the last thirteen frames are kept. The measure is
+  the squared distance of the current phasor from the one 1, 2, 3 and 4 frames
+  back. It uses distances, not angles: in PAL, U and V rotate against each other
+  and a site holds a mix of both, but both move by the same amount.
+- **Profiles.** Each cycle has its own shape over lags 1 to 4:
+  - two is (1, 0, 1, 0);
+  - three is (1, 1, 0, 1);
+  - four is (.5, 1, .5, 0).
+
+  Noise adds the same floor to all four lags. The PAL measurement above fits the
+  third profile at 0.001.
+- **Only still sites count.**
+  - The window mean may move by at most 5 levels over five frames.
+  - A fine pattern that scrolls turns the phasor just like the crawl does. A
+    picture scrolling 2 px per frame looked like a cycle of three. Two, three and
+    four all divide twelve, so after twelve frames the crawl is back exactly
+    where it was. A site whose phasor is elsewhere after twelve frames has moved,
+    and is dropped. The lag-12 distance also goes into the fit.
+- **Verdict.** A window is 100 frames, about two seconds. It needs 4000 still
+  samples, a spread of 1.3 between the largest and smallest distance, and a fit
+  error below 0.1. Whole-picture scrolls that happened to look like a cycle
+  fitted at 0.07 to 0.24.
+- **Adoption.** A cycle is taken over when two windows with a verdict agree in a
+  row. A window without a verdict does not count against it: a picture that was
+  all moving says nothing about the carrier.
+- **Log.** Each measured cycle is logged, for example:
+
+  `Crawl cycle measured: 4 frames (differences 3.56 4.90 3.57 0.84 0.71 at 1..4 and 12 frames apart, fit 0.001, …)`
+
+The work is split around the present, like every analysis in the renderer. The
+sample copies about 22 KB while the frame is still in the cache, which takes
+about 5 µs. The fit runs after the present, so it shows up neither in the
+picture's delay nor in the frame age.
+
+A cycle of four frames spans 160 ms at 50 Hz and 133 ms at 60 Hz. At two or
+three frames, the "nothing is moving here" judgement has less to hold.
 
 ### The gate: telling shimmer from movement
 
@@ -422,7 +464,7 @@ cross-field comb goes from the best of the four to **worse than the filter it wa
 meant to replace**, 0.760 at one pixel and 0.834 at two.
 
 Which closes it, because of where the demodulator sits in the pipeline. On
-content that stands still the [four-frame average](#the-temporal-half-four-frame-averaging)
+content that stands still the [average over one crawl cycle](#the-temporal-half-averaging-one-crawl-cycle)
 has the crawl already and reports as much through `handled`; the demodulator only
 matters on content that moves. **The vertical comb helps only where it is not
 needed and inverts exactly where it is.** The five-tap compromise lands back on
@@ -479,7 +521,7 @@ if (gDotNotch > 0.0) rgb += DotDemodDelta(p.x, p.y) * (1.0 - handled);
 ```
 
 Both work out how much pattern is present from the **captured** pixels. Where the
-four-frame average has already taken it away, the demodulator would go and
+average has already taken it away, the demodulator would go and
 subtract it a second time — putting an inverted copy back. That is why turning
 both up used to make the picture worse than either one alone.
 
@@ -495,7 +537,7 @@ complements of the two above by construction, not by tuning.
 
 ## Follow the movement: `MotionCompDelta()`
 
-The four-frame average only runs where the picture stands still, so in a running
+The average only runs where the picture stands still, so in a running
 game most of the screen gets no temporal filtering at all and keeps every bit of
 the noise the analogue chain put on it. Averaging **along** the movement instead
 of across it fixes that.
@@ -545,9 +587,41 @@ where the period is 3.04 samples, and wrong on NTSC, where it is 3.77.
 
 ### The search
 
-Horizontal only, by a three-step logarithmic search over ±7 samples, on three
-box-filtered luma points spaced four apart. Only the nearest frame is searched;
-the two behind it are taken as the same velocity carried on.
+Along the line first, by a three-step logarithmic search over ±7 samples, on
+three box-filtered luma points spaced four apart. Only the nearest frame is
+searched; the two behind it are taken as the same velocity carried on.
+
+**Up and down only where that found no match at all** (cost above
+`kMatchPoor = 0.012`). Up to 5.1 the search was horizontal only. A picture
+moving vertically has no shift along the line that fits it. Over fine detail,
+though, one of the seven candidates fits a little better than standing still by
+accident. The filter then averaged the wrong lines together, and a vertical
+scroll over texture came out noisier than it went in.
+
+- The vertical search starts where the horizontal one ended, so it also finds a
+  diagonal.
+- It steps 4, 2, 1 lines of one field. On an interlaced source that is two rows
+  of the woven frame, because the row in between is the other field and another
+  moment.
+- A vertical answer is followed only when it is good (`kMatchGood = 0.007`).
+  Otherwise the movement counts as one the search cannot follow, and nothing is
+  corrected. That includes the accidental sideways shift that made such a scroll
+  noisier before.
+- The trigger sits well above `kMatchGood` on purpose. Pixels are shaded in
+  groups that run the loop together, and a group pays for one pixel searching
+  further as if all of them did. With the trigger at `kMatchGood`, nearly every
+  group on a still picture paid for the vertical search.
+
+Measured on a model of the filter, noise with motion comp on against off, fine
+texture, noise 2/255:
+
+| Movement per frame | Before | After |
+|---|---|---|
+| still | 100.5 % | 100.5 % |
+| 3 right | 100.3 % | 100.3 % |
+| 1 down | 112.3 % | **107.5 %** |
+| 3 right, 2 down | 114.5 % | **107.6 %** |
+| 3 up | 112.8 % | **107.5 %** |
 
 Both candidates of a step are measured against the same starting point rather
 than against each other. Taking the first improvement and stepping off it turns
@@ -577,9 +651,8 @@ w.z = saturate(1.0 - MatchCost(cur, x, row, 3 * d, 3, width) / kMatchGiveUp);
 ```
 
 That one change settles three failure modes at once. Acceleration drops the far
-frames and keeps the near one. Vertical or diagonal movement has no horizontal
-shift that fits any frame, so all three drop — the honest answer, since a
-horizontal search cannot follow it. An edge uncovering background drops whichever
+frames and keeps the near one. Movement the search did not find a good shift
+for drops all three, which is the honest answer. An edge uncovering background drops whichever
 frames were still covered, because there no shift can be right: the pixel was not
 in them.
 
@@ -748,7 +821,7 @@ The demodulator does not handle SECAM, and cannot: its colour is frequency
 modulated on two carriers that alternate line by line — 4.250 MHz for Db and
 4.40625 MHz for Dr — so there is no single frequency to demodulate against.
 
-Everything else applies. The four-frame average is indifferent to how the colour
+Everything else applies. The average of what stands still is indifferent to how the colour
 got there. The noise filter removes noise, which is the same defect everywhere.
 The bandwidth restore places its null at 4.43362 MHz, which is 0.6 % from Dr and
 4.3 % from Db; a second-order null is flat enough around its centre that even the

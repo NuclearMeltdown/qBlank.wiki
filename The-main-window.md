@@ -1,8 +1,9 @@
 # The main window
 
 `src/window_win32.cpp`, `src/tray_win32.cpp`, `src/ui/tray_menu.cpp`,
-`src/desktop_win32.cpp`, `src/app.cpp` (`DrawContextMenu`,
-`DragBorderlessWindow`, `Tick`, `BuildTrayMenu`, `DrawWelcome`),
+`src/desktop_win32.cpp`, `src/app_ui.cpp` (`DrawContextMenu`,
+`DragBorderlessWindow`), `src/app.cpp` (`Tick`), `src/app_tray.cpp`
+(`BuildTrayMenu`), `src/ui/startup_notices.cpp` (`DrawWelcome`),
 `src/render/video_renderer.cpp` (`PictureSizeAt`)
 
 The preview window is an ordinary window by default: title bar, frame, sized by
@@ -136,7 +137,7 @@ menu has grown too full to reach quickly. **Left click** brings the window
 forward, **right click** opens the menu.
 
 By default the menu has recording, both screenshots (file and clipboard), both
-output folders and the settings. Under *Settings → Display → Notification area*
+output folders and the settings. Under *Settings → General → Notification area*
 more can be ticked: fullscreen, always on top, borderless, mute, freeze, the
 virtual camera, the profiles and restarting the capture. The icon itself can be
 switched off there, or from its own menu (*Icon in the notification area*).
@@ -170,7 +171,7 @@ switched off there, or from its own menu (*Icon in the notification area*).
 
 ## Start menu and desktop
 
-*Settings → Display → Shortcuts* has two buttons: **Add to the Start menu** and
+*Settings → General → Shortcuts* has two buttons: **Add to the Start menu** and
 **Add to the desktop**, each turning into *Remove…* once the shortcut is there.
 On the very first start — no settings file yet — a small dialog offers the ones
 that are missing, both ticked; *No thanks* closes it for good.
