@@ -25,6 +25,13 @@ divide by 65535 is short by 0.1 %. `VideoRenderer::Draw()` compensates:
 cb.pixelScale = (kind_ == FormatKind::P010 && tenBitContainer_) ? 65535.0f / 65472.0f : 1.0f;
 ```
 
+Up to 5.2.0 the clean pass had two fetches, one for earlier frames and one for
+the current frame, and only the first knew P010. The second read it as planar
+4:2:0, U from the first channel of the chroma plane and V from a third plane
+P010 does not have, so every picture from a ten or sixteen bit card came out in
+the wrong colours. Since then both read the interleaved chroma plane the way
+NV12 does and apply `pixelScale`.
+
 ### The two curves
 
 **PQ** (SMPTE ST 2084, what HDR10 uses) states outright how many nits a code
