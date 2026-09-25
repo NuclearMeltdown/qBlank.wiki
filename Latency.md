@@ -137,9 +137,17 @@ reason, the program starts on Direct3D 11 and says why in the log.
 `src/render/shaders.h`, pass 1 (`kConvertPS`)
 
 YUY2, UYVY, YVYU, NV12, planar 4:2:0, RGB24 and RGB32 are unpacked in a pixel
-shader. Nothing is converted on the CPU between `Receive` and the draw — the
-bytes go from the capture buffer into a `D3D11_USAGE_DYNAMIC` texture with
-`Map`/`Unmap` and are decoded on the way out.
+shader. The bytes go from the capture buffer into a `D3D11_USAGE_DYNAMIC`
+texture with `Map`/`Unmap` and are decoded on the way out.
+
+The one exception is RGB24, because no texture format holds three bytes a
+pixel. It goes into the same BGRA texture as RGB32 and gains its alpha on the
+way in: one four byte read and one four byte write per pixel, the read's fourth
+byte being the next pixel's blue, which the alpha covers. That brought 1080p
+from 2.9 ms of frame age to 1.9 ms. Unpacking the three bytes in the shader
+instead measured 1.3 ms, but it made the clean pass a third larger for everyone,
+its first compile two seconds longer and the exe 12 KB bigger, for a format
+that is only ever used when chosen by hand.
 
 Everything in that pass uses texel fetches (`Load`) rather than samplers, so no
 hardware filtering can smear anything before it is meant to. Sampling with a
