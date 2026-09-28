@@ -212,6 +212,7 @@ one wire between brightness and colour:
 | Colour shimmer, Only where needed | yes | no | no |
 | Dot crawl (demodulator) | yes | no | no |
 | Restore bandwidth | yes | no | no |
+| Extended history | yes | no | no |
 | Average what stands still | yes | yes | yes |
 | Follow the movement | yes | yes | yes |
 | Colour round of the standard search | yes | yes | no |
