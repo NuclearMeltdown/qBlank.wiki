@@ -188,6 +188,14 @@ Since 5.4.0 the averaging gate also checks that a change repeats one crawl
 cycle later, capped by the local luma range, and the history is seven frames
 deep for it.
 
+Since 5.4.1 both the gate and Extended history let go of a faint texture that
+moves, such as a road running towards the camera. Its sums barely change, so it
+passed for still and was averaged into streaks. The check: luma over three
+samples, this frame against one crawl cycle back, 7 × 3 spots of the same field.
+Where the spread exceeds 0.75 levels and the picture itself is faint, the gate
+lets go and Extended history falls back to its spatial estimate. Standing
+pictures keep their correction; the cost is GPU time only.
+
 ### Why the cycle and not a fixed number
 
 The number came off the card, not out of a textbook. Measured on a PAL-60
