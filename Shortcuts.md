@@ -11,6 +11,7 @@ These can be reassigned under **Settings → Keys**:
 | Enter | Fullscreen |
 | F1 | Statistics |
 | F2 | Settings |
+| F3 | Toolbar |
 | F5 | Restart capture |
 | Shift+F5 | Reinitialise card |
 | F6 | Measure colour range again |

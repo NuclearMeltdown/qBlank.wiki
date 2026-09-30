@@ -27,6 +27,9 @@ at 2× gets 480 lines of picture, not 480 lines of window.
 **Statistics** opens a submenu with Compact, Normal and Full. Picking a level
 shows the statistics at that level; picking the level that is already on hides
 them. **F1** shows and hides them at the level last chosen.
+
+**Toolbar** in the same menu, the × on the bar and **F3** all show and hide the
+toolbar; *Settings → Display* has the same switch.
 - **A size that does not fit the work area is greyed out**, measured with the
   frame the restored window would have. The window is moved back onto the
   screen if the new size would hang off its edge.
