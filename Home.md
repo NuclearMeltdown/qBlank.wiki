@@ -1,7 +1,8 @@
 # qBlank
 
 This wiki is the long version. The [README](https://github.com/NuclearMeltdown/qBlank)
-says what qBlank is and how to run it; the pages here say how each part works,
+says what qBlank is, the [manual](https://nuclearmeltdown.github.io/qBlank/manual.html)
+(English and German) how to use it; the pages here say how each part works,
 which file it lives in, and why it was built the way it was.
 
 **This program was called CapView.** 4.0 is 3.7 under a different name and
