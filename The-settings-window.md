@@ -15,9 +15,9 @@ see a second window.
 
 ## What the settings contain depends on the source
 
-Twelve tabs of controls before a capture card has been chosen is not an offer, it
+Eleven tabs of controls before a capture card has been chosen is not an offer, it
 is an obstacle. Until a device is selected there are only **General**, **Source**
-with the device picker, **Updates** and **About**. The other eight tabs are not rendered at
+with the device picker, and **About**. The other eight tabs are not rendered at
 all. A **no device** entry in
 the dropdown makes that state reachable without editing the configuration by
 hand.
@@ -108,7 +108,7 @@ shared device was identified as the cause in the first place.
 
 ## How the settings are arranged
 
-Twelve tabs, grouped by what a setting **affects** rather than by what it
+Eleven tabs, grouped by what a setting **affects** rather than by what it
 technically is. In screen order:
 
 | | |
@@ -123,8 +123,7 @@ technically is. In screen order:
 | **Encoder** | ffmpeg, which encoder, and what it is told |
 | **Keys** | |
 | **Profiles** | |
-| **Updates** | |
-| **About** | version, copyright, licence, links to the website, the manual and GitHub |
+| **About** | version, copyright, licence, links, and the updates (the Updates tab until 5.4.2) |
 
 That distinction did real work. The switches deciding whether a recording, a
 screenshot or the virtual camera keeps its full range used to sit under Display —
@@ -146,7 +145,7 @@ program and starts it again only once the card has been released. See
 ### The tab strip
 
 ImGui's own tab bar squeezes the labels down to "…" once they stop fitting side
-by side. Twelve tabs at 150 % scaling do not fit side by side in a window of
+by side. Eleven tabs at 150 % scaling do not fit side by side in a window of
 reasonable width, so labels like *Recording* read *Rec…*.
 
 Since 5.2 the strip is drawn by hand (`SettingsWindow::DrawTabStrip`):

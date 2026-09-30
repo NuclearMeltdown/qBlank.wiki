@@ -2,7 +2,7 @@
 
 `src/update/updater.cpp`, `src/update/updater.h`
 
-**Settings → Updates** compares this build against the newest release on GitHub,
+**Settings → About** compares this build against the newest release on GitHub,
 either once at startup or on request. Everything that touches the network runs on
 a thread of its own; the UI only ever reads a snapshot.
 
