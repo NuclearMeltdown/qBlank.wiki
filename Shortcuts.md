@@ -9,6 +9,7 @@ These can be reassigned under **Settings → Keys**:
 | Key | Action |
 |---|---|
 | Enter | Fullscreen |
+| Ctrl+Enter | Borderless |
 | F1 | Statistics |
 | F2 | Settings |
 | F3 | Toolbar |

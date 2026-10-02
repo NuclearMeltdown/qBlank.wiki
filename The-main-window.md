@@ -57,7 +57,8 @@ proportions — the reverse of locking by default and unlocking with a key.
 
 ## Borderless
 
-**Borderless** in the context menu or under *Settings → Display* leaves only
+**Borderless** in the context menu, under *Settings → Display* or with
+**Ctrl+Enter** leaves only
 the picture. It is still a normal window: taskbar button, Alt+Tab, Snap,
 maximise and the minimise animation all stay.
 
