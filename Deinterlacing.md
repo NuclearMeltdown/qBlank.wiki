@@ -27,30 +27,42 @@ Sixty-four columns across the width, every third frame
 Only the luma plane is looked at. Chroma is subsampled vertically in half these
 formats, which would blur away the very thing being measured.
 
-### Question 1: do the two rows of a pair hold the same line?
+### Question 1: offset or co-sited fields?
 
-A 240p or 288p console packed into a 480 or 576 line frame arrives that way — the
-card takes two consecutive progressive pictures and interleaves them, so rows
-2*k* and 2*k*+1 are the same picture line at two different moments.
+A 240p or 288p console packed into a 480 or 576 line frame puts both fields on
+the same lines: rows 2*k* and 2*k*+1 are one picture line at two moments. The
+fields of 480i and 576i sit a line apart.
 
-The two mean absolute differences are accumulated separately:
-
-```
-inner += |rowA − rowM|     within a pair
-outer += |rowM − rowB|     across the pair boundary
-```
-
-On a co-sited source one of those is near zero and the other is not:
+The pair test only looks where the answer means something — across an edge, and
+where nothing moved:
 
 ```cpp
-if (hi >= kDoubleFloor && lo * kDoubleRatio < hi) { coSitedFields_ = true; … }
+if (detail > kPairEdge && comb <= kPairStill) {   // 24, 16
+  inner += |la − lm|;     // within a pair
+  outer += |lm − lb|;     // across the pair boundary
+}
 ```
 
-with `kDoubleFloor = 4.0` and `kDoubleRatio = 3.0` — the larger difference has to
-be at least 4 levels per line pair, and at least three times the smaller. Which
-of the two is smaller gives `coSitedPhase_` (0 or 1); either phase is legitimate,
-because which row of a pair comes first is a property of where the capture
-happened to start, not of the signal.
+On an edge the two rows of a doubled line agree and two picture lines do not.
+Averaged over the whole frame instead, flat areas drown the edges and a moving
+240p game reads as full resolution.
+
+The smaller sum over the larger decides, once 2000 edges are in
+(`kPairMinSamples`):
+
+| Ratio | Reading |
+|---|---|
+| below 0.30 | co-sited: 240p or 288p |
+| above 0.55 | offset: 480i or 576i |
+| between | undecided; the next window asks again |
+
+Measured on raw 576i and 480i clips and on co-sited frames built from their
+fields: interlaced 0.43 to 1.00, co-sited 0.04 to 0.43, both ends from racing at
+full speed. Still pictures sit near 0.9 and 0.1.
+
+Which of the two sums is smaller gives `coSitedPhase_` (0 or 1); either phase is
+legitimate, because which row of a pair comes first is a property of where the
+capture happened to start, not of the signal.
 
 Such a source **is** interlaced in the sense that matters: the two fields are
 half a field apart in time and comb on anything that moves. What it does not
@@ -63,8 +75,6 @@ heights are even, so the phase carries over unchanged.
 
 ### Question 2: is there combing?
 
-Asked only when the first question said no.
-
 ```cpp
 const int comb   = (lm - la) * (lm - lb);
 const int detail = abs(la - lb);
@@ -76,23 +86,55 @@ its two neighbours span — bright, dark, bright — and near zero on a smooth
 gradient. The `detail` term raises the bar in proportion to genuine vertical
 detail, so a finely striped but static image is not read as combing.
 
-Combing is judged **per frame**, not pooled:
+Combing is judged **per frame**, not pooled. Combing lives where something moved,
+so it is concentrated in the few frames that had movement in them; spreading
+those hits across a window full of still ones is how a real interlaced source
+gets called progressive. A frame counts when
 
-```cpp
-if ((double)hits / (double)samples > kCombThreshold) ++combFrameHits_;   // 0.030
-…
-if (combFrameHits_ >= kCombFramesNeeded) interlaceVerdict_ = Interlaced;  // 2
-```
+- 3 % of its samples comb (`kCombThreshold`), or
+- on an analogue input, 10 % of one tile in an 8 × 6 grid
+  (`kCombTileThreshold`).
 
-Combing lives where something moved, so it is concentrated in the few frames that
-had movement in them. Spreading those hits across a window full of still ones is
-exactly how a real interlaced source gets called progressive.
+The tile catches what moves in one corner: a menu cursor, a pulsing pause text,
+one animated character on a title screen. Noise and dot crawl are spread evenly
+and score the same in a tile as in the whole frame, so the higher tile bar keeps
+them out. Two counting frames in a window (`kCombFramesNeeded = 2`) mean combing.
+
+**One-sided combing does not count.** Motion between two fields has a leading and
+a trailing edge and combs both ways: some middle lines brighter than their
+neighbours, some darker. A pattern in the picture itself — upscaler scanlines, a
+texture of single lines — combs one way only. A frame counts only if the rarer
+direction holds at least an eighth of its hits (`kCombSignShare = 8`). On the raw
+clips, real combed frames rarely fell below that; scanlines and stripes sat at
+zero in every frame.
+
+The same patterns fool question 1: beside an edge, the darkened row of a pair
+looks like its neighbour, and scanlines measured as 240p. When more frames comb
+one way than both ways, "co-sited" is not accepted.
+
+### The verdict
+
+At the end of each window, in this order:
+
+1. **Co-sited** → interlaced, fields co-sited.
+2. **Analogue input, under 720 lines, under 32 frames/s, fields offset** →
+   interlaced. Every frame is a woven field pair; the format says so, nothing
+   has to move.
+3. **Combing** → interlaced — unless, on an analogue input, question 1 is
+   undecided. A moving 240p game combs just like 480i, and the verdict latches.
+   The log says "not yet" and the next window asks again.
+4. Otherwise **no**.
+
+**The frame rate can veto.** At 720 lines or more, and unless the media type
+itself says interlaced, a measured rate of 48 frames/s or more rules interlacing
+out. While the rate is not measured yet, the check waits a window rather than
+racing it.
 
 ### What latches and what does not
 
-- **Interlaced latches.** Once combing has been seen there is no reason to doubt
-  it again, and `AnalyzeInterlace()` returns immediately on every later call.
-- **Co-sited latches**, for the same reason — it is structural.
+- **Interlaced latches**, co-sited or not. It is structural; once seen there is
+  no reason to doubt it, and `AnalyzeInterlace()` returns immediately on every
+  later call.
 - **Progressive never latches.** A paused game or a title screen has nothing
   moving in it, and calling that progressive and sticking to it would leave the
   deinterlacer off for the rest of the session. The verdict is reported once,
@@ -171,13 +213,14 @@ trustworthy where nothing moved — so the mode measures how much moved and
 crossfades.
 
 ```hlsl
-float da = lw - la;
-float db = lw - lb;
-float comb = (da * db > 0.0) ? min(abs(da), abs(db)) : 0.0;
-motion += saturate((comb - 0.003) * 60.0);
+float3 w  = FetchRgbAt(int2(srcX + dx, row));
+float3 da = w - FetchRgbAt(int2(srcX + dx, rowAbove));
+float3 db = w - FetchRgbAt(int2(srcX + dx, rowBelow));
+float3 comb = min(abs(da), abs(db)) * step(0.0, da * db);
+motion = max(motion, saturate((max(comb.r, max(comb.g, comb.b)) - 0.006) * 40.0));
 ```
 
-Two things here were arrived at by measurement:
+Each of these was arrived at by measurement:
 
 **`min(|da|, |db|)` rather than `da × db`.** The obvious form multiplies the two
 deviations together, which is quadratic in contrast, and on soft anti-aliased
@@ -191,13 +234,15 @@ It also needs no allowance for genuine vertical detail: on a real edge the middl
 line lies *between* its neighbours, so the deviations have opposite signs and the
 expression reads zero by construction.
 
-**Three columns, not one.** A composite signal carries enough noise that a single
-column flickers between weave and interpolate from frame to frame, and that
-flicker is more visible than the combing it was trying to remove.
+**Per colour channel, not on brightness.** A red outline over purple has nearly
+the brightness of its background, so on luma alone its teeth read as nothing —
+and they were what was left combing on a pulsing menu.
 
-Sweeping the two remaining numbers against real frames, with movement established
-independently by comparing the same field across frames, 0.003 and 60 reach 47 %
-of what genuinely moves while touching 4.7 % of what does not.
+**The strongest of three columns, not their average.** An edge that moved by one
+pixel combs in only one of them, and an average leaves two thirds of the comb.
+
+**0.006 and 40.** Tested against interlaced frames built from the card's own
+fields, where the missing line is known: no combing left where things move.
 
 Where it does interpolate, it uses `EdgeDirected` rather than a vertical average
 — straight averaging was leaving jagged steps on things moving quickly across the
@@ -250,6 +295,22 @@ return clamp(spatial, d - diff, d + diff);
 lines that exist as well as on the line being guessed — and is then widened by
 the local vertical gradient two lines out in each direction (`b` and `f`), which
 is the standard YADIF spatial check.
+
+Three additions keep it from combing where the textbook version does:
+
+- **The spatial guess stays between its two neighbours**, as in edge directed.
+  A slant the search wandered off on otherwise lands brighter or darker than
+  both lines around it — a comb of its own making.
+- **Motion over five columns**, on the strongest colour channel. A fast, finely
+  patterned surface — cobbles, gravel, a crowd — can match itself from one frame
+  to the next at a single column by pure coincidence, and YADIF then trusts the
+  stale line. Its neighbours rarely all do.
+- **A comb gate.** The coincidence can hold across a whole patch: a stripe that
+  moved by exactly two lines sits where it sat a frame ago, every test calls it
+  still, and the result combs. Locally that looks like a genuine thin line that
+  never moved. So where the result combs, the gate looks three lines up and
+  down and three pixels across, and only where something there moved does the
+  line go to the spatial guess.
 
 **This implementation is one-sided.** Textbook YADIF also looks at the frame
 *after* the current one, which would mean holding every frame back until its

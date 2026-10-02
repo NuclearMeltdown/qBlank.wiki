@@ -196,6 +196,13 @@ Where the spread exceeds 0.75 levels and the picture itself is faint, the gate
 lets go and Extended history falls back to its spatial estimate. Standing
 pictures keep their correction; the cost is GPU time only.
 
+Since 5.5.0 the gate asks the same of sharp detail. The gaps between the letters
+of a pulsing menu caption are narrower than the seven-sample sums and slide
+inside them as the text grows, so the average filled them. The fade is fitted
+out first (brightness and contrast of the picture itself), and the allowance
+grows with the contrast, so standing edges keep their correction: 98 to 100 %
+on menus and title screens.
+
 ### Why the cycle and not a fixed number
 
 The number came off the card, not out of a textbook. Measured on a PAL-60
