@@ -165,24 +165,9 @@ keyboard or mouse input as far as Windows is concerned, so the screen saver woul
 come on mid-session. `App` calls `SetThreadExecutionState` periodically while a
 capture is running.
 
-## The shader cache
+## Old shader cache files
 
-Not configuration, but it lives in the same folder and is worth knowing about.
-
-Compiled shaders are cached as `shader-<hash>.cso` next to the executable, keyed
-by an FNV-1a hash of the source text and the compile target. That is what keeps
-startup fast — the composite filter alone takes seconds to compile.
-
-`PruneShaderCache()` runs at startup and deletes every `shader-*.cso` that is not
-in the list this build actually uses:
-
-```cpp
-for (const std::wstring& used : ShaderCacheInUse()) { … }
-if (!live && ::DeleteFileW(path.c_str())) ++removed;
-```
-
-A failed delete is not an error — if a second instance is holding the file, the
-next start gets another turn.
-
-Without this, every shader edit in every build left its cache file behind
-forever.
+Builds before 5.5 compiled their Direct3D 11 shaders at the first start and kept
+them as `shader-<hash>.cso` next to the executable. The build compiles them now,
+the executable carries them, and `Updater::CleanUpPreviousBuild()` deletes any
+`shader-*.cso` it finds at startup.

@@ -127,8 +127,8 @@ frame age up to about 11 ms:
 | 5.2, Vulkan | 10.7 ms |
 
 Vulkan is a little ahead, but not by enough to make it the default. Direct3D 11
-has years of drivers behind it, and the first start compiles its shaders once and
-then reads them from a cache. `vulkan-1.dll` is delay-loaded, so a PC without a
+has years of drivers behind it, and both renderers get their shaders compiled
+by the build. `vulkan-1.dll` is delay-loaded, so a PC without a
 Vulkan loader still starts, on Direct3D 11. If Vulkan fails to come up for any
 reason, the program starts on Direct3D 11 and says why in the log.
 

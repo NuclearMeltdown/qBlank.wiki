@@ -9,7 +9,8 @@
   headers, the loader's import library and `dxc` for SPIR-V
 
 Dear ImGui is vendored in `third_party/`; everything else is a Windows SDK
-library.
+library. The Direct3D 11 shaders are compiled during the build with the SDK's
+`fxc` and carried in the executable, so the program never compiles at startup.
 
 `build.bat` takes the SDK from `VULKAN_SDK`, or else from a `VulkanSDK\<version>`
 folder next to the repository, which the installer can be pointed at without
@@ -101,7 +102,6 @@ the whole program.
 Everything lives beside the executable:
 
 - `qBlank.json` — configuration
-- `shader-*.cso` — the compiled shader cache
 - `qblank_vcam_<hash>.dll` — written out when the camera is installed
 - `ffmpeg\` or `ffmpeg.exe` — if the download button was used
 
