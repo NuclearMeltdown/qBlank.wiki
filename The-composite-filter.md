@@ -201,7 +201,8 @@ of a pulsing menu caption are narrower than the seven-sample sums and slide
 inside them as the text grows, so the average filled them. The fade is fitted
 out first (brightness and contrast of the picture itself), and the allowance
 grows with the contrast, so standing edges keep their correction: 98 to 100 %
-on menus and title screens.
+on menus and title screens. Since 5.5.1 Extended history asks the same of its
+own history, over the same spots, and falls back to its spatial estimate there.
 
 ### Why the cycle and not a fixed number
 

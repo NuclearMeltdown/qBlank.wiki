@@ -531,7 +531,13 @@ count, and each one on its own belongs to a wrong standard:
 
 The third one is the delicate one, so it only applies to a standard that has
 never shown strong, plausible colour. A standard that has decoded properly once
-is not wrong on a snow track. The threshold sits below `kChromaSuspect`, because
+is not wrong on a snow track. Since 5.5.1 the second one follows the same rule: a
+standard that has shown confident colour over real dark areas with clean darks
+is not wrong on a dark red volcano. On DK Mountain the cannon flight reopened the
+check every time (darks 0.214 to 0.244, after 0.074 to 0.138 on the same lock),
+and the round confirmed PAL 60 each time. A wrong carrier never measured below
+0.204. A proof without any dark areas proves nothing about the darks and does not
+count. The threshold of the third finding sits below `kChromaSuspect`, because
 the question here is not "is this suspect" but "is this clear". On 29.08. the
 wrong standard measured 0.024 on snow and 0.013 in the desert, and the right one
 0.037 on the snow.
