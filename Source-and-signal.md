@@ -79,6 +79,19 @@ standard describes it. Which connector that is gets answered at the input,
 deliberately *not* at the picture height: the height is what this is supposed to
 produce.
 
+### Colour format: chosen or automatic
+
+The colour format list starts with **Automatic**, which shows the format it
+picked in brackets. It is what a new card starts on. Picking a format by hand
+keeps that format across input changes and re-reads of the card, because the
+card that offered it still does. Automatic picks again every time the resolution
+is searched again: after a change of input, a re-read card or a new video
+standard. Earlier versions only had the first behaviour, so an RGB32 picked on
+the composite input stayed on HDMI, where YUY2 converts faster.
+
+Older configurations have no `subtypeAuto` entry. A format already stored in
+them counts as chosen, since there is no telling whether someone picked it.
+
 ### Two rates that are not numbers
 
 `FormatSel::fps` holds a rate in Hz, or one of two sentinels from `config.h`:
