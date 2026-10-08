@@ -105,6 +105,10 @@ In the order 1, 2, 4, 3, 4, 5. Latency unchanged. Not on quarter turns.
 Screenshots and recordings are not snapped. Sharpening stands down while
 snapping; the rebuild already does that job.
 
+![Left: the Super Mario World logo from a PAL SNES over composite, snapped in qBlank 5.6.0, outlines grey and colours bleeding. Right: the same frame in 5.7.0, black outlines and one colour per letter](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/pixel-grid-logo.png)
+
+![Left: the copyright line in 5.6.0, blurred and in many shades of blue. Right: 5.7.0, one cyan with a black outline](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/pixel-grid-text.png)
+
 ### What it is not
 
 **This is not what an OSSC does, and it cannot be.** An OSSC samples the
