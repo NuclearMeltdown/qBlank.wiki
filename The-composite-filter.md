@@ -135,6 +135,32 @@ unrolled copies cost the shader compiler seconds — which the user waits throug
 at every start. A real loop over the actual radius costs nothing at runtime and
 compiles in a fraction of the time.
 
+## Colour edges: `RestoreChroma()`
+
+Since 5.7.0, on every analogue source, always on. The colour is not only soft,
+it is soft in a way that can be measured: fitted to edges from the card, one
+colour sample every second pixel, each a Gaussian of 1.6 samples. That is about
+two SNES pixels of colour resolution, which is why a one pixel black outline
+round cyan letters used to come out blue.
+
+Undoing a blur outright multiplies noise, so this asks a better posed question:
+which colour, sampled the way the card samples, gives back what the card
+delivered, while staying smooth wherever the brightness is smooth? Brightness
+came through at full bandwidth, so it says where the edges really are.
+
+```
+minimise |A c - o|^2 + 3 * sum w_j (c_j+1 - c_j)^2 + 0.01 * |c - captured|^2
+w_j = exp(-(dY_j / 30)^2)
+```
+
+Over 13 pixels, keeping the middle; a tridiagonal chain plus a 5 by 5 system
+(Woodbury), so it costs no latency. The colour shimmer softening runs in the same
+window, after the rebuild, and compares brightness as well as colour so it does
+not average the rebuilt outline away again.
+
+Not the colour edge alignment taken out in 5.6.0: that moved the colour
+sideways by a measured delay, this gives back bandwidth.
+
 ## Dot crawl: two controls
 
 The Picture tab has a checkbox and a slider, and they hand over to each other.
@@ -552,7 +578,7 @@ if (gTemporal > 0.0 && gHistCount >= 3) {
   handled = TemporalGate(p.x, p.y) * gTemporal;
   rgb += TemporalDelta(p.x, p.y) * handled;
 }
-if (gDotNotch > 0.0) rgb += DotDemodDelta(p.x, p.y) * (1.0 - handled);
+if (gDotNotch > 0.0) rgb += DotDemodDelta(p.x, p.y, handled);
 ```
 
 Both work out how much pattern is present from the **captured** pixels. Where the
@@ -565,6 +591,14 @@ handles only the rest:
 
 - **Still picture** — the average does it all, at no cost in sharpness.
 - **Moving picture** — the average steps back and the demodulator takes over.
+
+Since 5.7.0 the demodulator does not scale its result by `(1 - handled)`
+any more. It measures the line as the average left it (`CleanTapAt()`) and
+takes out whatever crawl is still there. Where the crawl cycles, a still
+picture comes out of the average clean and the demodulator finds nothing. Where
+it does not -- a PAL SNES lands on the same carrier phase every frame -- the
+average keeps all of it, and scaling by the gate left exactly those pictures
+with their full crawl.
 
 `(1 - handled)` is then the share of the picture that is moving, and everything
 added in 3.3 is scaled by it or gated on it. The three filters below are

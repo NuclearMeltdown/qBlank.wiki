@@ -52,31 +52,58 @@ some four, and the edges between them are soft in a way that changes across the
 picture. That is why upscaled pixel art usually looks slightly wrong even when
 it is sharp.
 
-### What it does
+### Where the grid is
 
-```hlsl
-float n    = floor(uv.x * (float)gNativeWidth);   // which console pixel
-float span = gSrcSize.x / (float)gNativeWidth;    // how many samples it covers
-float x0   = n * span, x1 = x0 + span;
+Measured since 5.7.0. *Source width* says how many pixels there are, not where.
+A console draws its 256 or 320 across about 47.5 µs of the line, the card
+samples about 53, and the dot clock is the console's own. A PAL SNES lands on
+864/341 = **2.534 samples per pixel**, from sample 24; "256 across 720" would put
+2.81 from 0 and be a whole pixel off every nine.
 
-for (int k = 0; k < 16; ++k) {
-  int x = first + k;
-  if ((float)x >= x1) break;
-  float cover = min((float)x + 1.0, x1) - max((float)x, x0);
-  sum += texSrc.Load(int3(clamp(x, 0, maxX), row, 0)).rgb * cover;
-  weight += cover;
-}
-return sum / max(weight, 1e-4);
+Every pixel boundary is a possible edge, so the summed horizontal steps of the
+picture repeat with the pitch. `AnalyzePixelGrid()` takes the strongest repeat
+in the range the setting allows; its phase gives the boundaries. A quarter of
+the lines every fifth frame, after Present. Nothing snaps until a grid is found,
+and the log says so:
+
+```
+Pixel grid: 2.5336 samples per pixel, from 1.49, 257.3 pixels in 24..675 (strength 5.8)
 ```
 
-The partial-coverage weighting at each end is the part that matters. At 2.8
-samples per pixel the boundaries land *inside* a sample two times out of three,
-so averaging whole samples would put the grid back in the wrong place.
+A source without a grid -- a GameCube or Wii at 640 -- never reaches the
+threshold and is left alone.
 
-Verified on a 2560-wide output with the count set to 256: **245 to 252 distinct
-column transitions**, against a theoretical maximum of 255. The few missing ones
-are neighbouring console pixels that happen to share a colour. Every block comes
-out exactly ten output pixels wide.
+### What it does
+
+Each output pixel belongs to one console pixel, and gets that pixel's value.
+On a digital source that is the average of exactly the samples it covers, with
+partial weights at both ends; at 2.5 samples per pixel the boundaries land
+inside a sample most of the time.
+
+On an analogue source the average is not the console's pixel. The card's filter
+and the dot demodulator spread every pixel over about one on either side, so a
+black outline comes out grey and the colours next to it muddy. With the grid
+known that is a least squares problem: every pixel one flat value, the blur
+known. Its answer is a fixed weighting of the samples by their distance from
+the pixel's centre, worked out once per grid (`GridKernel()`, 8 knots, logged as
+`rebuild weights`), clamped to what the pixel's own samples span.
+
+### Cleanup per console pixel
+
+The card still hands one colour over as many: it desaturates by position, and
+overshoots for about two pixels behind a big step. On analogue SDR sources
+`kGridPS` therefore runs over one texel per console pixel and line, before the
+scale pass:
+
+1. rebuild, as above
+2. PAL only: undo the card's colour averaging with the line above
+3. colour by region: pixels that belong to one area take its colour
+4. brightness by mode, on edges and two pixels behind a big step
+5. pixels half covering a vertical edge take the colour above or below
+
+In the order 1, 2, 4, 3, 4, 5. Latency unchanged. Not on quarter turns.
+Screenshots and recordings are not snapped. Sharpening stands down while
+snapping; the rebuild already does that job.
 
 ### What it is not
 
@@ -104,9 +131,9 @@ Since 3.7 the control is hidden, and a stored value neutralised, above 576 sourc
 lines — 576 being PAL's count and 480 NTSC's, so anything taller has been scaled
 by something on the way: a dongle, an outboard scaler, the card itself.
 
-The arithmetic above is the reason. `span = gSrcSize.x / gNativeWidth` assumes
-`gSrcSize.x` samples taken along one analogue line at a fixed rate, and works out
-where the console's pixel boundaries fell among them. Once a scaler has been over
+The arithmetic above is the reason. It assumes samples taken along one analogue
+line at a fixed rate, and works out where the console's pixel boundaries fell
+among them. Once a scaler has been over
 the picture, the samples are no longer those samples; the boundaries are not
 where this looks for them, and the coverage weighting averages across edges
 instead of resolving them. It takes detail away rather than giving it back.
@@ -236,7 +263,7 @@ under the aspect ratio and points to *Source* for 4:3, or to *Source width*.
 number only sets the shape for square pixels; the picture goes through the
 scaling filter as if no width were given. It is for those who want the shape
 but not the grid mapping. `nativeSnap` in `ImageSettings`; the renderer then
-hands the shader 0 instead of the width.
+hands the shader a span of 0.
 
 AmaRecTV calls this state "not appoint". qBlank calls it **not specified**,
 which is the same thought in English that reads.
