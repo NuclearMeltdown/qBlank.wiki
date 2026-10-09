@@ -73,6 +73,48 @@ Pixel grid: 2.5336 samples per pixel, from 1.49, 257.3 pixels in 24..675 (streng
 A source without a grid -- a GameCube or Wii at 640 -- never reaches the
 threshold and is left alone.
 
+### Found without a width
+
+With *Source width* on *not specified*, an analogue source of up to 576 lines
+is searched the same way, over the pitches a 256 or 320 console can have (2.04
+to 2.81 samples at 720). Left out: the colour carrier and its alias, which
+repeat too. The same grid at strength 5 or more, three looks running (about
+1.5 s), brings up a notice:
+
+> Looks like pixel art, about 256 pixels wide. Set the source width?
+
+*Set* puts the width in; *Show me* opens the settings at *Source width* and
+changes nothing; *Ignore* keeps it quiet until the next start. After the
+notice the search stops. Never on HDMI, where the console scales its own
+pixels.
+
+256 or 320 is decided by the dot clock: a 256 console fits about 285 of its
+pixels into a whole line, a Neo Geo 320. A Mega Drive in H40, a PS1 or Saturn
+at 320 lands on 2.01 samples, too close to Nyquist to tell from dithering, and
+is not found; nor are 384, 512 or 640.
+
+| Clips (raw, replayed) | Strongest grid |
+|---|---|
+| PAL SNES | 5.6 – 5.8 at 2.534 |
+| GameCube / Wii PAL 50, 14 clips | under 2.5 |
+| GameCube PAL 60, menus included, 29 clips | 3.3 at 2.680 |
+
+### How blurred
+
+The rebuild needs to know how far the card spreads a pixel. Up to 5.7.0 that
+was a fixed 0.7 samples at 720. Now it is measured, once a grid is in use: six
+lines every fifth frame are fitted with twelve blurs from 0.3 to 1.4 samples,
+each a banded least squares with the console pixels as unknowns, and the one
+with the smallest remainder wins, a parabola through its neighbours placing it
+between them. A hundred looks, about ten seconds, then it is kept for the
+source format.
+
+```
+Pixel grid: card blur 0.68 samples (0.68 at 720), rms 5.50 there, 6.72 at 0.3, 6.45 at 1.4
+```
+
+Under a millisecond a look, after Present; frame age unchanged at 10.7 ms.
+
 ### What it does
 
 Each output pixel belongs to one console pixel, and gets that pixel's value.
@@ -84,8 +126,8 @@ On an analogue source the average is not the console's pixel. The card's filter
 and the dot demodulator spread every pixel over about one on either side, so a
 black outline comes out grey and the colours next to it muddy. With the grid
 known that is a least squares problem: every pixel one flat value, the blur
-known. Its answer is a fixed weighting of the samples by their distance from
-the pixel's centre, worked out once per grid (`GridKernel()`, 8 knots, logged as
+measured ([above](#how-blurred)). Its answer is a fixed weighting of the
+samples by their distance from the pixel's centre, worked out once per grid (`GridKernel()`, 8 knots, logged as
 `rebuild weights`), clamped to what the pixel's own samples span.
 
 ### Cleanup per console pixel
@@ -98,10 +140,18 @@ scale pass:
 1. rebuild, as above
 2. PAL only: undo the card's colour averaging with the line above
 3. colour by region: pixels that belong to one area take its colour
-4. brightness by mode, on edges and two pixels behind a big step
+4. brightness by mode, beside a step of 60 or more and two pixels behind it
 5. pixels half covering a vertical edge take the colour above or below
 
-In the order 1, 2, 4, 3, 4, 5. Latency unchanged. Not on quarter turns.
+In the order 1, 2, 4, 3, 4, 5. Latency unchanged.
+
+Fine texture stays. Up to 5.7.0 mode ran beside any step of 30 and pulled the
+darker grain of a wood frame (contrast about 50) onto the pale majority, and
+region mixed pale neighbours into the grain's colour. Since 5.8.0 mode waits
+for a step the card really errs on, and region's inner average takes only
+pixels within 20 of the pixel's brightness. On the SMW title frame the grain's
+spread went from 15.2 to 20.5 (22.1 with the cleanup off); logo and sprites
+are unchanged. Not on quarter turns.
 Screenshots and recordings are not snapped. Sharpening stands down while
 snapping; the rebuild already does that job.
 
