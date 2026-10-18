@@ -232,6 +232,37 @@ ways in, one rule. See
 [The settings window](The-settings-window#the-ceiling-three-tries-and-the-answer-was-to-have-none)
 for the two wrong versions that came before it, both of which were a number.
 
+## Nothing waits on a disk
+
+Since 6.0 the render thread waits for no disk, driver or shell. A drive that
+has gone to sleep takes a second or more to answer; at 240 fps a frame lasts
+4 ms.
+
+`src/job_thread.h`: one thread per **area**, so work that does not belong
+together never waits on each other. Jobs in one area run in order. A job that
+has an answer returns what to do with it, and `Collect()` runs that on the
+render thread, once a frame, for one atomic load when there is none. That way
+toasts, the config and the settings window are only ever touched by the thread
+that draws them.
+
+| Thread | Owner | What |
+|---|---|---|
+| `configJobs_` | App | writing the settings (serialised on the render thread) |
+| `screenshotJobs_` | App | reading out, saving and freeing [screenshots](Screenshots#nothing-waits-for-the-gpu-or-the-disk) |
+| `folderJobs_` | App | the folder to open: made again, or the default |
+| `disk_` | RecordingControl | [start checks, free space, file size](Recording#the-disk-is-asked-elsewhere) |
+| `worker_` | MicCapture | opening and closing the microphone |
+| `deviceJobs_` | Settings window | device lists, probes, the card's own audio |
+| `setupJobs_` | Settings window | the shortcuts, the virtual camera's registration |
+
+Opening a link, a folder or a file runs on a short thread of its own: the
+shell wants a single-threaded apartment, and the render thread is
+multithreaded because of DirectShow.
+
+Measured against 5.8.0, the frame age is the same within the noise: 0.5 ms on
+Vulkan, 1.1 to 1.2 ms on D3D11. The gain is in the frames that used to stall,
+not in the average.
+
 ## Where the remaining milliseconds are
 
 The overlay's **Pipeline** row is the span qBlank is answerable for: from the

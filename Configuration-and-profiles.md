@@ -8,6 +8,13 @@
 the one exception being the virtual camera's COM registration, which has to be
 machine-wide and is not qBlank's own setting. See [Virtual camera](Virtual-camera).
 
+Written a second after the last change, or at once when saved on purpose. The
+text is serialised on the render thread, where the settings live, and handed
+to `configJobs_` for the disk (see
+[Latency](Latency#nothing-waits-on-a-disk)). Writes run in order, so the last
+one wins. When Windows ends the session, the program waits for the write
+before it lets go.
+
 A settings file written under a former name is recognised by what is in it, not
 by what it is called: `FindForeignSettings()` reads every `.json` beside the
 executable and picks out the ones that are this program's. Found alone, such a

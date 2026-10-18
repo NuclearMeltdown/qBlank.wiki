@@ -1,8 +1,9 @@
 # Screenshots
 
-`src/record/screenshot.cpp`, `src/render/video_renderer.cpp`
-(`GrabStill`, `GrabStillHalf`), `src/render/display_win32.cpp` and
-`display_vulkan.cpp` (`GrabBackBuffer`)
+`src/record/screenshot.cpp`, `src/render/still_copy.h`,
+`src/render/video_renderer.cpp` (`CopyStill`, `CopyStillHalf`),
+`src/render/display_win32.cpp` and `display_vulkan.cpp` (`CopyBackBuffer`),
+`src/app_frame.cpp` (`CollectScreenshots`)
 
 F10 by default, Ctrl+F10 for the clipboard. Written at **source resolution**,
 after crop, deinterlacing and rotation, and **before the interface is drawn** —
@@ -16,17 +17,36 @@ Through **Windows Imaging Component**, which ships with Windows. A screenshot is
 the one output that should work on a fresh machine where nobody has pressed the
 ffmpeg download button yet.
 
-`GrabStill()` copies the current picture out once, tightly packed, in
-`VideoRenderer::kReadbackPixelFormat`. Unlike the recording path this **waits for
-the GPU**, which costs a millisecond or two — acceptable for a key press, not for
-every frame. Alpha comes back opaque. It must be called on the render thread.
+`CopyStill()` queues a copy of the current picture and returns at once. Alpha
+comes back opaque. It must be called on the render thread.
+
+## Nothing waits for the GPU or the disk
+
+Since 6.0 a screenshot costs the render thread about **0.005 ms** for the
+hand-over. Before, the read-back waited for the GPU on the spot: a millisecond
+or two, which at 240 fps is a whole frame.
+
+- The press only **queues** the copy (`StillCopy`, one per backend).
+- Every frame `CollectScreenshots()` asks it with `TryMap()`, which never waits.
+  A frame or so later the GPU is done and the copy is mapped.
+- The bytes are read **out of the mapping by the saving thread**
+  (`StillPixels::Read()`): copying eight megabytes on the thread that draws
+  would cost another millisecond.
+- Encoding, writing and the clipboard happen on `screenshotJobs_`. So does
+  freeing the copy and the bytes, which also takes a millisecond or two.
+- The answer — the toast, a fallback folder — comes back through `Collect()` on
+  the render thread, the only thread that touches toasts and the config.
+
+Several presses in a row queue several copies, saved in order. At most **four**
+are under way at once (`kMaxShotsInFlight`); a fifth gets *Still saving
+screenshots*, so a held key cannot pile them up.
 
 ## HDR: JPEG XR and AVIF
 
 Only offered when the source is actually HDR and the "keep the range" switch for
 screenshots is on. See [High dynamic range](High-dynamic-range).
 
-`GrabStillHalf()` returns the picture as **linear light, four half floats per
+`CopyStillHalf()` queues the picture as **linear light, four half floats per
 pixel, 1.0 meaning diffuse white**.
 
 ### JPEG XR (`.jxr`)
@@ -68,9 +88,9 @@ file. The other is after the draw data has been rendered and before
 since under the flip model its contents are undefined once the present has
 happened.
 
-`GrabBackBuffer()` reads it through a staging texture and swizzles
-BGRA to RGBA. Alpha is **set** rather than carried over: what looks opaque on
-screen has to be opaque in the file.
+`CopyBackBuffer()` queues a copy into a staging texture, about 0.2 ms on the
+render thread; the saving thread swizzles BGRA to RGBA. Alpha is **set** rather
+than carried over: what looks opaque on screen has to be opaque in the file.
 
 Two consequences worth knowing before turning it on:
 

@@ -168,8 +168,11 @@ the UI afterwards: a success is its own file on disk.
 Optional, and off by default — `splitSizeMb`, default 4000, which is the FAT32
 case it exists for.
 
-`App::FeedRecorder()` polls `outputFileSize()` once a second and, past the limit,
-calls `StopRecording()` immediately followed by `StartRecording()`.
+`RecordingControl` asks the file size once a second and, past the limit, calls
+`StopRecording()` immediately followed by `StartRecording()`. The asking happens
+on `disk_`, the thread that also asks for the free space (see
+[The disk is asked elsewhere](#the-disk-is-asked-elsewhere)); an answer about a
+file a split has since replaced is thrown away.
 
 That is a restart, not a seamless cut: ffmpeg has to close the container it is
 writing, and a fraction of a second is lost at the boundary. Which is why it is
@@ -224,6 +227,42 @@ least a second rather than averaging — so a recording started immediately afte
 graph rebuild can latch a half-filled window and write the wrong number into the
 command line. A second and a half later it no longer matches what is arriving,
 and the recording continues in a new file at the correct rate.
+
+## When the encoder cannot keep up
+
+Since 6.0, like OBS. Should not happen on a sane PC, but a slow one with a slow
+preset gets there.
+
+The writer thread notes when it last had nothing left to write
+(`caughtUpTicks`). An encoder that keeps up gets there after every frame. One
+that does not never gets there again, because the pipe blocks for longer than a
+frame lasts. A slow source looks nothing like that: the held frame goes out
+again at once.
+
+- Behind for **3 s** on end sets `encoderBehind()`; at the start **8 s**,
+  because ffmpeg opens its encoder while the first frames pile up.
+- A toast once per recording: *Encoder overloaded — try a faster preset, or a
+  lower resolution or frame rate.*
+- The recording indicator shows a second line while it lasts.
+- Catching up clears it, and the log says so.
+
+The file stays in sync either way: frames that cannot be written in time are
+dropped from the recording and the held one is repeated, by Rule 2.
+
+## The disk is asked elsewhere
+
+Since 6.0 nothing in a recording waits on the disk on the render thread. A
+drive that has gone to sleep takes a second or more to answer. On `disk_`, a
+[job thread](Latency#nothing-waits-on-a-disk) of its own:
+
+- the checks before a start: ffmpeg still there, the folder (made again if it
+  was deleted), the free space, the next file name;
+- the free space shown in the Recording tab, once a second;
+- the file size for splitting.
+
+The answers come back through `Collect()` in `FeedRecorder()`, once a frame. A
+start called off in the meantime ignores its answer. The graphics adapter for
+the encoder cache is asked on the encoder probe's thread.
 
 ## When ffmpeg dies
 
