@@ -16,10 +16,12 @@ A writer thread owns the pipes.
 If the encoder cannot keep up, frames are dropped from the **recording**, never
 from the screen. The screen is what you play on.
 
-The readback itself is asynchronous. `QueueReadback()` issues a `CopyResource`
-into a staging texture and `FetchReadback()` maps it **two frames later**, so the
-display path never waits on the GPU. The recording is therefore a frame or two
-behind the screen, which is the right trade.
+The readback itself is asynchronous. `QueueReadback()` converts the picture on
+the GPU into exactly the YUV layout the encoder takes, copies it into a staging
+texture, and `FetchReadback()` maps it **two frames later**, so the display path
+never waits on the GPU. The recording is therefore a frame or two behind the
+screen, which is the right trade. ffmpeg converts nothing: it is told the format
+the bytes already are.
 
 ## Rule 2: audio is the master clock
 
@@ -76,7 +78,7 @@ The picture at **source resolution, after crop, deinterlacing and rotation, and
 before window scaling**. Window size does not affect the result, and neither does
 sharpening.
 
-Odd sizes break 4:2:0 chroma, so the width and height are rounded down by a
+Odd sizes break 4:2:0 chroma, so the width and height are always rounded down by a
 pixel (`width & ~1`). The alternative is telling somebody their 1439 pixel
 capture cannot be recorded, which helps nobody.
 
@@ -93,13 +95,13 @@ and hang the whole shutdown.
 
 ```
 -hide_banner -loglevel error -y
--f rawvideo -pix_fmt <from the renderer> -s WxH -r <fps> -i pipe:0
+-f rawvideo -pix_fmt <format> -s WxH -r <fps> -i pipe:0
 [-f f32le -ar <rate> -ac 2 -i <capture pipe>]
 [-f f32le -ar <rate> -ac 2 -i <mic pipe>]
 [-filter_complex "[1:a][2:a]amix=inputs=2:duration=first:normalize=0[mix]"]
 -map 0:v -map …
 -c:v <encoder> <encoder options>
--pix_fmt nv12 | -pix_fmt p010le -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -color_range tv
+-pix_fmt <format> -vf setparams=… -color_primaries … -color_trc … -colorspace … -color_range tv
 -b:v … -maxrate … -bufsize …
 [-c:a aac -b:a 192k -metadata:s:a:N title="…"]
 <output file>
@@ -107,12 +109,26 @@ and hang the whole shutdown.
 
 A few of those lines are load-bearing:
 
-**The pixel format comes from the renderer** (`VideoRenderer::kReadbackPixelFormat`)
-rather than being spelled out in the recorder. These two have to agree byte for
-byte, and a literal in the recorder is exactly how they came apart once already:
-the staging texture is `R8G8B8A8_UNORM`, so the bytes run R, G, B, A — that is
-ffmpeg's `rgba`, not `bgra`. Getting it wrong is not a crash; red and blue simply
-trade places and orange comes back blue.
+**The pixel format is one value, used twice.** `Recorder::FormatFor()` picks a
+`YuvFormat` (matrix, layout, where the ten bits sit) at `Start()`, the renderer
+draws exactly that, and `FfmpegPixelFormat()` names it for both `-pix_fmt`. So
+ffmpeg has nothing to convert, and `PushVideo()` drops any frame of another
+format rather than writing bytes the command line does not describe.
+
+| Layout | 8 bit | 10 bit, hardware | 10 bit, CPU |
+|---|---|---|---|
+| NV12 (hardware, x264 SDR) | `nv12` | `p010le` | — |
+| I420 (x265, x264 HDR) | `yuv420p` | — | `yuv420p10le` |
+| I444 (4:4:4 switch) | `yuv444p` | `yuv444p16le` | `yuv444p10le` |
+
+Hardware encoders take ten bits in the top of the word, the CPU encoders in the
+bottom; the shader shifts by six or not. NVENC's 4:4:4 at ten bits only comes as
+`yuv444p16le`, and ten bits shifted up are exactly its limited range: 64·64 and
+940·64.
+
+Everything is in one plane, chroma rows below the luma rows, because `rawvideo`
+packs planes back to back with no padding. For I420 the two quarter-size planes
+are laid out linearly across full-width rows, so a frame is still one texture.
 
 **Declaring `-r` on the input** is what makes the output constant frame rate. The
 writer thread guarantees that many frames per second actually arrive.
@@ -217,8 +233,8 @@ Underneath this sat a real out-of-bounds read, which is the reason it is not
 optional. `PushVideo()` copied `height_` rows of `width_ * 4` bytes out of the
 staging buffer without checking how large the frame in it actually was; a source
 that had just gone from 576 to 480 lines read a fifth of a frame past the end of
-it. `PushVideo()` now takes the frame's dimensions and drops anything that does
-not match, which covers the fraction of a second between the source changing and
+it. `PushVideo()` now takes the frame's dimensions and format and drops anything
+that does not match, which covers the fraction of a second between the source changing and
 the app noticing.
 
 The same comparison catches an older case for free. The rate written into `-r` is

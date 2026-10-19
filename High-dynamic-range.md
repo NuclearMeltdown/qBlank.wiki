@@ -204,30 +204,33 @@ Each of the three can be told to keep the range instead:
 
 | | What it writes | What it needs at the other end |
 |---|---|---|
-| Recording | ten bit P010, PQ, BT.2020, with `smpte2084` and `bt2020nc` in the file | an encoder that does ten bits — usual for HEVC and AV1, rare for H.264 — and a player that reads PQ |
+| Recording | ten bit YUV (4:2:0, or 4:4:4 where the encoder can), PQ, BT.2020, with `smpte2084` and `bt2020nc` in the file | an encoder that does ten bits — usual for HEVC and AV1, rare for H.264 — and a player that reads PQ |
 | Screenshots | JPEG XR holding scRGB half floats, or AVIF | the Photos app for .jxr; any browser for AVIF |
 | Virtual camera | ten bit P010 offered alongside the ordinary eight bit | a program that asks for it, which today is almost nothing |
 
 ### One buffer for two askers
 
-The recording and the camera share one readback ring rather than two, because the
-picture they want is the same: ten bit PQ in BT.2020.
+The recording and the camera each say which `YuvFormat` they want, and the
+renderer keeps one readback ring per format:
 
 ```cpp
-void SetHdrWideWanted(bool recorder, bool camera);
-bool hdrWideActive() const {
-  return (hdrRecordWanted_ || hdrCameraWanted_) && hdrTransfer_ != Transfer::Sdr;
-}
+void SetReadbackWanted(const YuvFormat* record, const YuvFormat* camera);
 ```
 
-`kHdrRecordPS` puts the linear light back on the PQ curve and converts BT.709
-back to BT.2020 — the pipeline works in BT.709 because that is what a screen
-wants, but a PQ file is expected to be BT.2020 and a player will assume so
-whatever the file says. The camera has only a colour matrix left to apply on top.
+When both want the same one, which is the usual HDR case (PQ, BT.2020, NV12
+with ten bits at the top), the camera passes `nullptr` and takes its frames from
+the recording's ring. A recording in 4:4:4 or for a CPU encoder wants a
+different layout, and then the camera gets a ring of its own.
 
-The readback texture is `R10G10B10A2`, which DXGI packs with red in the low bits.
-That is what ffmpeg calls `x2bgr10le` — a name that looks wrong until you
-remember it describes the bytes, not the order they are written in.
+`kYuvPS` puts the linear light back on the PQ curve and converts BT.709 back to
+BT.2020 before the matrix — the pipeline works in BT.709 because that is what a
+screen wants, but a PQ file is expected to be BT.2020 and a player will assume so
+whatever the file says. Layouts and bit positions are on
+[Recording](Recording#the-command-line).
+
+The HDR screenshot still reads back `R10G10B10A2`, which DXGI packs with red in
+the low bits. That is what ffmpeg calls `x2bgr10le` — a name that looks wrong
+until you remember it describes the bytes, not the order they are written in.
 
 ### Screenshot formats
 

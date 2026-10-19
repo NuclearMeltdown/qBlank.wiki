@@ -172,7 +172,29 @@ problem nobody recording gameplay actually has.
 
 ## Pixel format
 
-Not a setting. `nv12` for SDR — the one format every hardware encoder and every
-player agrees on; anything wider would exclude the very cards this is meant for.
-`p010le` when the recording keeps the HDR range, together with the three colour
-description flags. See [High dynamic range](High-dynamic-range).
+4:2:0 by default: `nv12` for SDR, the one format every hardware encoder and every
+player agrees on, and ten bits when the recording keeps the HDR range, with the
+three colour description flags. See [High dynamic range](High-dynamic-range).
+
+**Full colour resolution (4:4:4)**, since 6.1 (`record.fullChroma`, off by
+default), keeps a colour sample for every pixel. 4:2:0 keeps one per four, which
+is fine for a camera and loses detail on an HDMI or RGB source: coloured text and
+pixel edges smear by a pixel. Measured against the screenshot of the same frame,
+the colour error on coloured pixels drops to about a fifth. Latency and CPU are
+unchanged; the conversion is the same pass on the GPU.
+
+| Encoder | 8 bit | 10 bit (HDR) |
+|---|---|---|
+| NVENC H.264 | yes | — |
+| NVENC HEVC | yes | yes |
+| x264, x265 | yes | yes |
+| Quick Sync, AMF, all AV1 | — | — |
+
+That is what the [encoder probe](ffmpeg#working-out-what-the-hardware-can-do)
+tests, per machine. An encoder that cannot greys the switch out; one that can only
+at eight bits records HDR in 4:2:0 and the tab says so. A recording started with
+the switch on that ends up in 4:2:0 anyway says so in a toast.
+
+The price is elsewhere: larger files, and browsers, phones and most editors
+cannot play 4:4:4. VLC and mpv can. x265 at 4:4:4 on a slow preset is too much
+for most CPUs.

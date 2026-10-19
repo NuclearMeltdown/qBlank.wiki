@@ -122,13 +122,24 @@ Two entry points:
 
 - **`ProbeEncoders()`** — the full list, several seconds. This is the "Test
   encoders" button, run on demand and never at startup.
-- **`ResolveUsable()`** — tests only as much as is needed to answer "can I record
-  right now": the requested encoder, or for automatic the preference order until
-  one works. Results are remembered, so a second call costs nothing.
+- **`EnsureUsableEncoder()`** — tests only as much as is needed to answer "can I
+  record right now": the requested encoder, or for automatic the preference order
+  until one works. Results are remembered, so a second call costs nothing.
 
-The result is stored in the configuration and reused on subsequent starts.
-`ApplyProbeResults()` fills the list back in from the stored values, so the tab
-shows what this machine can actually do without re-running anything.
+Since 6.1 an encoder that passes is tried once more in **4:4:4**, eight bits and
+then ten, if it can do it at all (`FullChromaCandidate()`: H.264 and H.265 on
+NVENC and the CPU; Quick Sync, AMF and AV1 take 4:2:0 only and are not asked).
+The log says `Encoder <name> 4:4:4: 8 bit ok, 10 bit ok`. See
+[Encoder settings](Encoder-settings#pixel-format).
+
+The result is stored in the configuration (`encodersAvailable`,
+`encodersFullChroma`, `encodersFullChroma10`) and reused on subsequent starts.
+`ApplyCachedProbe()` fills the list back in from the stored values, so the tab
+shows what this machine can actually do without re-running anything. A cache
+from before 6.1 has no 4:4:4 answers; the tab then says to test again.
+
+"Test encoders" starts from the full list every time. Before 6.1 it reused the
+previous answers and so changed nothing on a second press.
 
 It is **discarded when the graphics adapter or the ffmpeg build changes** — both
 of those invalidate every answer in it.
