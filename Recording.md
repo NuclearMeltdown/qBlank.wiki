@@ -12,7 +12,8 @@ whole design.
 
 ## Rule 1: the display path is never blocked
 
-`PushVideo()` is called from the render thread with a freshly read-back frame.
+`PushVideo()` is called from the render thread with a freshly read-back frame
+(for a hardware encoder the picture [stays on the GPU](#hardware-encoders-no-readback)).
 It copies it into a buffer from a pool (`AVBufferPool`) and returns. The video
 thread hands that buffer to the encoder by reference, so nothing copies it a
 second time, and a buffer only goes back to the pool once the encoder has let
@@ -27,6 +28,38 @@ texture, and `FetchReadback()` maps it **two frames later**, so the display path
 never waits on the GPU. The recording is therefore a frame or two behind the
 screen, which is the right trade. The encoder converts nothing: it is opened
 with the format the bytes already are.
+
+### Hardware encoders: no readback
+
+Since 6.1. NVENC and AMF take D3D11 frames, and get the picture without it
+ever passing through system memory:
+
+- The recorder makes three textures on its own D3D11 device and shares them
+  (`SharedFrames`, `src/render/shared_frames.h`): NT handles, each with a keyed
+  mutex. The renderer opens them under D3D11, or imports them as external
+  memory under Vulkan, and the YUV pass draws into one instead of a staging
+  texture.
+- `PushGpuFrame()` marks the slot ready. A ready slot the video thread has not
+  taken when the next one comes is dropped, as a frame would be.
+- On the video thread `kYuvSplitPS` (`src/record/gpu_frames_win32.cpp`) splits
+  the one-plane picture into an NV12 or P010 frame from the encoder's pool
+  (`av_hwframe_get_buffer`).
+
+A slot goes Free → Writing → Ready → Converting → Free. The log line says
+`nv12 on the GPU`.
+
+**Still read back:** software encoders, 4:4:4 (no encoder's GPU frames hold
+it), Quick Sync (takes only its own `qsv` frames, not D3D11 ones) and the
+virtual camera.
+
+**Falls back without a restart** when the renderer cannot share
+(`RefuseShared()`), or after three frames in a row that do not come through.
+The encoder stays open: frames from `PushVideo()` are uploaded into its pool
+(`av_hwframe_transfer_data`).
+
+Measured at 1080p: about 245 MB less RAM while recording, CPU and frame age
+unchanged, files identical to the readback path on D3D11 and Vulkan, SDR and
+HDR. AMF is untested.
 
 ## Rule 2: audio is the master clock
 

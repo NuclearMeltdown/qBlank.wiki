@@ -220,7 +220,9 @@ void SetReadbackWanted(const YuvFormat* record, const YuvFormat* camera);
 When both want the same one, which is the usual HDR case (PQ, BT.2020, NV12
 with ten bits at the top), the camera passes `nullptr` and takes its frames from
 the recording's ring. A recording in 4:4:4 or for a CPU encoder wants a
-different layout, and then the camera gets a ring of its own.
+different layout, and then the camera gets a ring of its own. So does it when
+a hardware encoder takes the recording [on the GPU](Recording#hardware-encoders-no-readback),
+which leaves no ring to share.
 
 `kYuvPS` puts the linear light back on the PQ curve and converts BT.709 back to
 BT.2020 before the matrix — the pipeline works in BT.709 because that is what a
