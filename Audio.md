@@ -126,8 +126,10 @@ Both the capture input and the microphone have one.
 
 - **Never played back.** You already hear yourself.
 - **Never mixed** into the playback path.
-- Becomes a second input to ffmpeg, at whatever rate its device runs at — no
-  resampling in qBlank; ffmpeg is told the rate and does it on the way into AAC.
+- Recorded at whatever rate its device runs at. Recorded together with the
+  capture input, it is resampled onto the capture's rate and held to its clock,
+  so the two cannot drift apart over an hour; the capture input itself is
+  never resampled.
 
 See [Recording](Recording) for the track layout options.
 

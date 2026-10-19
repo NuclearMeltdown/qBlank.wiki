@@ -226,11 +226,12 @@ different layout, and then the camera gets a ring of its own.
 BT.2020 before the matrix — the pipeline works in BT.709 because that is what a
 screen wants, but a PQ file is expected to be BT.2020 and a player will assume so
 whatever the file says. Layouts and bit positions are on
-[Recording](Recording#the-command-line).
+[Recording](Recording#what-the-encoder-is-told).
 
-The HDR screenshot still reads back `R10G10B10A2`, which DXGI packs with red in
-the low bits. That is what ffmpeg calls `x2bgr10le` — a name that looks wrong
-until you remember it describes the bytes, not the order they are written in.
+The AVIF screenshot starts from the same half-float picture as JPEG XR and does
+that conversion on the CPU: BT.2020, the PQ curve, then Y'CbCr at ten bits with
+each 2×2 block's colour averaged, straight into the encoder's frame. Up to 6.0
+it packed the picture as `x2bgr10le` and left the rest to `ffmpeg.exe`.
 
 ### Screenshot formats
 
@@ -241,8 +242,8 @@ Windows itself writes for an HDR screenshot — and therefore what the Photos ap
 opens as one.
 
 **AVIF** is read by every browser and by most things that are not Windows, but it
-goes through ffmpeg. Since ffmpeg is already there for recording, that is not a
-new dependency, only a newly required one.
+needs ffmpeg's libraries. Since ffmpeg is already there for recording, that is
+not a new dependency, only a newly required one.
 
 A sixteen bit PNG would be neither: nothing would know to read it as HDR.
 

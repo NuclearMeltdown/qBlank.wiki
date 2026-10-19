@@ -67,9 +67,15 @@ the linear values have to be scaled into that convention.
 `SaveScreenshotAvif()`. Ten bit PQ in BT.2020, with the colour description that
 makes it an HDR image rather than a dark one.
 
-Read by every browser and by most things that are not Windows — but it goes
-through ffmpeg. Since ffmpeg is already there for recording that is not a new
-dependency, only a newly required one, and the format picker says so.
+Read by every browser and by most things that are not Windows — but it needs
+ffmpeg: libaom, inside qBlank through ffmpeg's libraries. Since ffmpeg is
+already there for recording that is not a new dependency, only a newly required
+one, and the format picker says so.
+
+Since 6.1 it is encoded in the process, and the tags are set on the encoder
+directly. Up to 6.0 it went through `ffmpeg.exe`, whose version 9 no longer
+carried the PQ curve into the file on that route: the image opened as a flat SDR
+one.
 
 ### Why not 16-bit PNG
 

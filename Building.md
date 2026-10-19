@@ -103,7 +103,7 @@ Everything lives beside the executable:
 
 - `qBlank.json` — configuration
 - `qblank_vcam_<hash>.dll` — written out when the camera is installed
-- `ffmpeg\` or `ffmpeg.exe` — if the download button was used
+- `ffmpeg\` — ffmpeg's four libraries, if the download button was used
 
 Nothing is written to the registry, except the virtual camera's machine-wide COM
 registration.

@@ -7,8 +7,13 @@
 Bitrate alone leaves most of an encoder unused. The settings that matter are
 exposed under **one set of names** and translated into each vendor's own, because
 what NVIDIA calls `p1`–`p7`, Intel calls `veryfast`–`veryslow` and AMD calls
-three words; and a quality target is `-cq` on one, `-qp_i` on another,
-`-global_quality` on a third and `-crf` in software.
+three words; and a quality target is `qp` on one, `qp_i` on another,
+`global_quality` on a third and `crf` in software.
+
+They go to the encoder as options when it is opened (`avcodec_open2()`), as
+name and value; the log line at the start of a recording lists them,
+`rc=vbr preset=p5 …`. An option the encoder does not know is not an error, but
+it did nothing, so it is logged as ignored.
 
 ## What each family supports
 
@@ -42,34 +47,49 @@ nothing.
 
 ```cpp
 case Family::Nvenc:
-  out += cbr ? L" -rc cbr" : vbr ? L" -rc vbr" : L" -rc constqp";
-  if (quality) out += L" -cq " + qualityLevel;
+  pair("rc", cbr ? "cbr" : vbr ? "vbr" : "constqp");
+  if (quality) pair("qp", qp);
 case Family::Amf:
-  out += cbr ? L" -rc cbr" : vbr ? L" -rc vbr_peak" : L" -rc cqp";
-  if (quality) out += L" -qp_i " + qp + L" -qp_p " + qp;
+  pair("rc", cbr ? "cbr" : vbr ? "vbr_peak" : "cqp");
+  if (quality) { pair("qp_i", qp); pair("qp_p", qp); }
 case Family::Qsv:
-  if (quality) out += L" -global_quality " + qualityLevel;   // no -rc at all
+  if (quality) pair("global_quality", qualityLevel);   // no rc at all
 default:
-  if (quality) out += L" -crf " + qualityLevel;
+  if (quality) pair("crf", qualityLevel);
 ```
 
-Quick Sync has no `-rc`: what it does follows from **which** of bitrate or quality
+Quick Sync has no `rc`: what it does follows from **which** of bitrate or quality
 it is given.
 
-The bitrate side is set in `BuildCommandLine()`:
+The bitrate side is set on the encoder's context in `Open()`:
 
 ```cpp
-const int ceiling = cbr ? bitrateKbps : bitrateKbps * 3 / 2;
-cmd += L" -maxrate " + ceiling + L"k -bufsize " + (ceiling * 2) + L"k";
+const int64_t ceiling = cbr ? kbps : kbps * 3 / 2;
+v->bit_rate = kbps * 1000;
+v->rc_max_rate = ceiling * 1000;
+v->rc_buffer_size = ceiling * 2000;
 ```
 
 **Constant bitrate means constant** — the ceiling *is* the bitrate. Variable is
 allowed to peak at half again, which is what makes it worth choosing over CBR at
 all.
 
-**Constant quality sends no bitrate** (`-b:v 0`). A quality target and a bitrate
-are contradictory instructions and ffmpeg resolves them by quietly ignoring one;
-better to send only one.
+**Constant quality sends no bitrate** (`bit_rate = 0`). A quality target and a
+bitrate are contradictory instructions and the encoders resolve them by quietly
+ignoring one; better to send only one.
+
+### One quality scale for every encoder
+
+The level is the number `crf` takes in software, and the hardware encoders get
+the same meaning in their own terms:
+
+- **NVENC listens to `qp`.** Up to 6.0 it was handed `cq`, which belongs to
+  `vbr` and which `constqp` ignores: every quality level gave the same file.
+  Measured since, HEVC at 15 against 40: 38 against 25 kB, colour error a third.
+- **AV1 in hardware counts to 255**, against 63 for the software AV1 encoders'
+  `crf`. Four of one are one of the other, so NVENC and AMF get the level times
+  four (`av1_` in the name) and it means the same whichever AV1 encoder it goes
+  to.
 
 ### Both numbers sit under the setting that decides between them
 
@@ -107,7 +127,7 @@ Seven steps, 0 fastest to 6 slowest.
 | 6 | `p7` | `veryslow` | `veryslow` | `quality` |
 
 AMF has three names, so the seven steps fold onto them. AMF also spells the
-option `-quality` rather than `-preset`.
+option `quality` rather than `preset`.
 
 ### The old speed setting
 
@@ -115,8 +135,11 @@ Software encoders had a `speed` setting before presets existed. It still applies
 but only when the new preset is left on automatic:
 
 ```cpp
-if (!encoder.hardware && settings.preset == EncoderPreset::Auto)
-  cmd += L" -preset " + RecordSpeedName((int)settings.speed);
+if (const char* preset = PresetName(family, settings.preset)) {
+  pair(family == Family::Amf ? "quality" : "preset", preset);
+} else if (family == Family::Software) {
+  pair("preset", RecordSpeedName((int)settings.speed));
+}
 ```
 
 Nobody's existing configuration changes meaning.
@@ -125,8 +148,8 @@ Nobody's existing configuration changes meaning.
 
 | | Quality | Low latency |
 |---|---|---|
-| NVENC | `-tune hq` | `-tune ll` |
-| AMF | `-usage transcoding` | `-usage lowlatency` |
+| NVENC | `tune=hq` | `tune=ll` |
+| AMF | `usage=transcoding` | `usage=lowlatency` |
 
 Nothing for Quick Sync or software.
 
@@ -134,9 +157,9 @@ Nothing for Quick Sync or software.
 
 | | |
 |---|---|
-| NVENC | `-rc-lookahead 32` |
-| Quick Sync | `-look_ahead 1` |
-| AMF | `-preanalysis 1` |
+| NVENC | `rc-lookahead=32` |
+| Quick Sync | `look_ahead=1` |
+| AMF | `preanalysis=1` |
 
 Look-ahead lets the encoder see future frames before deciding how to spend bits
 on the current one. It costs latency inside the encoder, which does not matter
@@ -149,9 +172,9 @@ Spending bits where the eye looks rather than evenly across the frame.
 
 | | |
 |---|---|
-| NVENC | `-spatial-aq 1 -temporal-aq 1` |
-| AMF | `-vbaq 1` |
-| Quick Sync | `-mbbrc 1` |
+| NVENC | `spatial-aq=1 temporal-aq=1` |
+| AMF | `vbaq=1` |
+| Quick Sync | `mbbrc=1` |
 
 ## Multipass
 
@@ -159,9 +182,9 @@ NVENC only.
 
 | | |
 |---|---|
-| Off | `-multipass disabled` |
-| Quarter resolution | `-multipass qres` |
-| Full resolution | `-multipass fullres` |
+| Off | `multipass=disabled` |
+| Quarter resolution | `multipass=qres` |
+| Full resolution | `multipass=fullres` |
 
 ## What is deliberately left alone
 

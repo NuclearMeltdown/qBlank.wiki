@@ -4,14 +4,19 @@
 
 ![The Recording tab](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/settings-recording.png)
 
-Raw frames and raw audio are fed to an ffmpeg child process over pipes. Two
-rules shape the whole design.
+Frames and samples go to ffmpeg's encoders **inside the process**, through the
+libraries [ffmpeg](ffmpeg) loads, and a thread of its own writes the packets to
+the file. Up to 6.0 an `ffmpeg.exe` child process took them over pipes; why
+that changed is [below](#in-the-process-not-beside-it). Two rules shape the
+whole design.
 
 ## Rule 1: the display path is never blocked
 
-`PushVideo()` is called from the render thread with a freshly read-back frame. It
-copies into a triple buffer — the same shape as the capture sink — and returns.
-A writer thread owns the pipes.
+`PushVideo()` is called from the render thread with a freshly read-back frame.
+It copies it into a buffer from a pool (`AVBufferPool`) and returns. The video
+thread hands that buffer to the encoder by reference, so nothing copies it a
+second time, and a buffer only goes back to the pool once the encoder has let
+go of it too.
 
 If the encoder cannot keep up, frames are dropped from the **recording**, never
 from the screen. The screen is what you play on.
@@ -20,8 +25,8 @@ The readback itself is asynchronous. `QueueReadback()` converts the picture on
 the GPU into exactly the YUV layout the encoder takes, copies it into a staging
 texture, and `FetchReadback()` maps it **two frames later**, so the display path
 never waits on the GPU. The recording is therefore a frame or two behind the
-screen, which is the right trade. ffmpeg converts nothing: it is told the format
-the bytes already are.
+screen, which is the right trade. The encoder converts nothing: it is opened
+with the format the bytes already are.
 
 ## Rule 2: audio is the master clock
 
@@ -32,7 +37,7 @@ constant frame rate output, which both MKV and MP4 prefer.
 
 ```cpp
 if (audioIsMaster) target = (uint64_t)((double)audioFrames / (double)audioRate_ * fps_);
-else               target = (uint64_t)(QpcSeconds(now - startQpc_) * fps_);
+else               target = (uint64_t)(TicksToSeconds(now - originTicks_) * fps_);
 ```
 
 Measured drift over the file: **1 ms over 15 seconds**.
@@ -41,16 +46,18 @@ Measured drift over the file: **1 ms over 15 seconds**.
 
 Two cases, both handled by falling back to the wall clock:
 
-**At the start.** ffmpeg opens its inputs in order and blocks reading video
-before it ever opens the audio pipe, so waiting for audio samples before writing
-the first frame deadlocks both sides.
+**At the start.** Until the first samples arrive. The wall clock starts when the
+encoder has opened (`originTicks_`), not at `Start()`: NVENC takes a tenth of a
+second and more to open, and counted from `Start()` the first frames would all
+be late. Whatever audio arrived before that is thrown away, because it belongs
+to no frame.
 
 **If it stops.** A device disappearing mid-recording would otherwise freeze the
 video timeline forever:
 
 ```cpp
-const bool audioStalled = lastAudioProgressQpc_ != 0 &&
-                          QpcSeconds(now - lastAudioProgressQpc_) > 2.0;
+const bool audioStalled =
+    lastAudioProgressTicks_ != 0 && TicksToSeconds(now - lastAudioProgressTicks_) > 2.0;
 ```
 
 Two seconds of no progress, then the wall clock takes over and a warning goes to
@@ -59,16 +66,19 @@ the log.
 ### Every frame in the timeline gets written
 
 ```cpp
-for (uint64_t i = written; i < target && running_; ++i) {
-  if (!WriteAll(videoPipe_, held, frameBytes_)) { … }
-  videoFramesWritten_.fetch_add(1, …);
+for (uint64_t i = written; i < target && running; ++i) {
+  frame->pts = (int64_t)i;
+  result = av.avcodec_send_frame(s->video, frame);
+  if (result >= 0) result = s->Drain(s->video, s->videoStream, &s->videoPacket);
+  …
   if (!fresh || i > written) duplicated_.fetch_add(1, …);
 }
 ```
 
 Skipping one would make the video shorter than the audio and desync the file for
-good. If the encoder stalls, the pipe blocks right here — which is exactly where
-the waiting belongs, on the writer thread and not on the renderer.
+good. If the encoder stalls, it stalls right here — which is exactly where the
+waiting belongs, on the video thread and not on the renderer. A repeated frame
+is the same buffer sent again with the next number.
 
 The `duplicated_` counter is what the statistics overlay reports.
 
@@ -82,38 +92,45 @@ Odd sizes break 4:2:0 chroma, so the width and height are always rounded down by
 pixel (`width & ~1`). The alternative is telling somebody their 1439 pixel
 capture cannot be recorded, which helps nobody.
 
-## The pipes
+## Threads
 
-Video goes in on `pipe:0` — ffmpeg's standard input. Every audio track goes
-through its **own named pipe**, because a process has only one standard input.
+| Thread | Does |
+|---|---|
+| Video | Opens the encoders and the file (`Open()`), then encodes the frames |
+| Audio | Pulls both sources, makes the mix, encodes every track |
+| Muxer | Writes the packets to the file, from a queue |
+| Closer | After `Stop()`: flushes the encoders and writes the index |
 
-`AudioThread()` connects each pipe with an overlapped `ConnectNamedPipe` and a
-100 ms polling wait, so an ffmpeg that never starts cannot leave the thread stuck
-and hang the whole shutdown.
+The muxer has its own thread because **the disk may pause and the encoders must
+not**. A drive that wakes up takes a second; the packets wait in the queue
+meanwhile. Past 512 MB of them the disk is simply slower than the encoder, and
+the recording stops with *The disk cannot keep up with the writing* rather than
+running out of memory.
 
-## The command line
+`Stop()` returns at once. What the encoders still hold — look-ahead and
+B-frames, the last part of an audio frame — and the container's index take
+seconds with a slow preset, and neither the picture nor the next file of a
+split should wait for that. The closer does it; each one joins the one before,
+and `TakeFinished()` says when a file is done.
+
+## What the encoder is told
+
+`Recorder::Open()` sets up the encoder's context; `EncoderOptions()` adds what
+the settings say, in the words of that encoder (see
+[Encoder settings](Encoder-settings)). The log line at the start shows all of
+it:
 
 ```
--hide_banner -loglevel error -y
--f rawvideo -pix_fmt <format> -s WxH -r <fps> -i pipe:0
-[-f f32le -ar <rate> -ac 2 -i <capture pipe>]
-[-f f32le -ar <rate> -ac 2 -i <mic pipe>]
-[-filter_complex "[1:a][2:a]amix=inputs=2:duration=first:normalize=0[mix]"]
--map 0:v -map …
--c:v <encoder> <encoder options>
--pix_fmt <format> -vf setparams=… -color_primaries … -color_trc … -colorspace … -color_range tv
--b:v … -maxrate … -bufsize …
-[-c:a aac -b:a 192k -metadata:s:a:N title="…"]
-<output file>
+Recording: hevc_nvenc 720x576 nv12 at 50/1 fps, rc=vbr preset=p5 …, 3 audio tracks at 48000 Hz
 ```
 
-A few of those lines are load-bearing:
+A few things are load-bearing:
 
 **The pixel format is one value, used twice.** `Recorder::FormatFor()` picks a
 `YuvFormat` (matrix, layout, where the ten bits sit) at `Start()`, the renderer
-draws exactly that, and `FfmpegPixelFormat()` names it for both `-pix_fmt`. So
-ffmpeg has nothing to convert, and `PushVideo()` drops any frame of another
-format rather than writing bytes the command line does not describe.
+draws exactly that, and `FfmpegPixelFormat()` names it for the encoder. So
+nothing converts, and `PushVideo()` drops any frame of another format rather
+than handing over bytes the encoder was not opened for.
 
 | Layout | 8 bit | 10 bit, hardware | 10 bit, CPU |
 |---|---|---|---|
@@ -126,21 +143,25 @@ bottom; the shader shifts by six or not. NVENC's 4:4:4 at ten bits only comes as
 `yuv444p16le`, and ten bits shifted up are exactly its limited range: 64·64 and
 940·64.
 
-Everything is in one plane, chroma rows below the luma rows, because `rawvideo`
-packs planes back to back with no padding. For I420 the two quarter-size planes
-are laid out linearly across full-width rows, so a frame is still one texture.
+Everything is in one buffer, chroma rows below the luma rows, so a frame is one
+texture and one readback. The frame's plane pointers point into it. For I420 the
+two quarter-size planes are laid out linearly across full-width rows.
 
-**Declaring `-r` on the input** is what makes the output constant frame rate. The
-writer thread guarantees that many frames per second actually arrive.
+**The frame number is the timestamp.** The time base is one frame, and
+`RecordingRate()` makes the measured rate a clean fraction: 59.94 becomes exactly
+60000/1001, 50.0003 becomes 50. That is what makes the output constant frame
+rate. The video thread guarantees that many frames per second actually arrive.
 
-**`normalize=0` on amix** matters: `amix` otherwise divides every input by the
-number of inputs, which would make the game quieter in the mix than on its own
-track and leave people wondering what happened. The sum can clip if both are
-hot — that is what the level meters are for.
+**The colour tags.** Matrix, transfer, primaries and limited range are set on
+the encoder and on every frame. Nothing else in the file says the picture is
+BT.709, or on the PQ curve, and a player that is not told guesses.
 
-**The three colour description flags** for HDR are not optional. Nothing else in
-the file says the picture is on the PQ curve, and a player that is not told will
-assume it is not.
+**Threads.** `thread_count = 0`, as many as the encoder likes. The command line
+did that by default; the library's default is one.
+
+**Options it does not know** stay behind in the dictionary after
+`avcodec_open2()`. That is no failure, but it is a setting that did nothing, so
+the log says `Recording: <encoder> ignored <names>`.
 
 **Named audio tracks**, so a player and an editor both show which is which
 instead of "Audio 1" and "Audio 2".
@@ -155,9 +176,21 @@ With both a capture source and a microphone, three layouts are available:
 | Mixed only | Mix |
 | Separate only | Capture, Microphone |
 
-The mix is made by ffmpeg rather than in qBlank, so the separate tracks stay
-exactly what each device delivered — no resampling, no drift correction, no
-volume. See [Audio](Audio) for why that matters.
+AAC at 192 kbit/s each. The capture track is exactly what the device delivered —
+no resampling, no volume. See [Audio](Audio) for why that matters.
+
+**The mix is a plain sum**, made in qBlank, so the game is as loud in it as on
+its own track. The sum can clip if both are hot; that is what the level meters
+are for.
+
+**The microphone is brought onto the capture's clock** when both are recorded.
+A mix needs both on one rate, and two devices never quite agree on what 48 kHz
+is, so over an hour a microphone track would drift away from the picture.
+`swresample` converts it, and once a second the recorder looks at how much
+microphone is waiting: the lowest point over that second is held near 15 ms by
+asking for a few samples more or fewer — a tenth of the distance per second,
+never more than 0.2 %, far below hearing. The log says how often it ran dry or
+overflowed. A microphone recorded alone goes in as delivered.
 
 The microphone is never played back and never mixed into what you hear.
 
@@ -165,14 +198,23 @@ The microphone is never played back and never mixed into what you hear.
 
 MKV and MP4, with **MKV the default because it survives a crash**: a truncated
 MKV plays right up to the point the power went out, where an MP4 whose `moov`
-atom was never finalised has no header and will not open at all.
+atom was never finalised has no header and will not open at all. That now
+includes a crash of qBlank itself, see
+[below](#in-the-process-not-beside-it).
 
 MP4 is what everything else wants to be handed, so the two together need a step
 in between. `src/record/remuxer.cpp` is that step, reachable from the Recording
-tab: pick any number of finished recordings and it rewraps them into the other
-container. Nothing is re-encoded — the frames are copied across byte for byte,
-which takes seconds rather than the length of the recording and cannot lose
-quality.
+tab: pick any number of finished recordings and it rewraps them into MP4.
+Nothing is re-encoded — the packets are copied across as they are, with their
+timestamps, track names and default flags, which takes seconds rather than the
+length of the recording and cannot lose quality. `+faststart` moves the index to
+the front, so a player can start before the whole file has arrived.
+
+- Nothing is overwritten: a name that is taken gets ` (1)`, ` (2)` …
+- A stream MP4 has no tag for is refused up front, in a sentence that says
+  re-encoding would be needed.
+- Cancel is checked while reading, so it does not sit out a long file. A file
+  finished before the cancel is kept; a half-written one is deleted.
 
 It runs on its own thread with a progress bar, and only failures are listed in
 the UI afterwards: a success is its own file on disk.
@@ -190,22 +232,23 @@ on `disk_`, the thread that also asks for the free space (see
 [The disk is asked elsewhere](#the-disk-is-asked-elsewhere)); an answer about a
 file a split has since replaced is thrown away.
 
-That is a restart, not a seamless cut: ffmpeg has to close the container it is
-writing, and a fraction of a second is lost at the boundary. Which is why it is
-off unless somebody really is on FAT32.
+That is a restart, not a seamless cut: the old file closes on its own thread,
+but the new one's encoder has to open first, and that fraction of a second is
+lost at the boundary. Which is why it is off unless somebody really is on
+FAT32.
 
 ### When the source changes
 
-Not optional, and not a setting. `-s WxH` and `-r <fps>` stand fixed in the
-command line for the length of a file, and rawvideo carries no header that could
-ever say anything else. A console switched from 60 to 50 Hz mid-recording, a
-switch box, a cable pulled and put back — from that moment the frames arriving
-do not fit the file being written. The old behaviour was to write them anyway:
-wrong line count, wrong tempo, and ffmpeg with no way of noticing.
+Not optional, and not a setting. The encoder is opened for one size and one
+rate and takes no other for the length of a file. A console switched from 60 to
+50 Hz mid-recording, a switch box, a cable pulled and put back — from that
+moment the frames arriving do not fit the file being written. The old behaviour
+was to write them anyway: wrong line count, wrong tempo, and ffmpeg with no way
+of noticing.
 
 The recording is now **cut and continued in a new file** at the new shape, the
 same `StopRecording()` / `StartRecording()` pair the size split uses. Two things
-are compared each pass, both against what ffmpeg was actually told at the start
+are compared each pass, both against what the encoder was opened for
 (`Recorder::frameWidth()`, `frameHeight()`, and `recordSourceFps_`):
 
 | | Threshold |
@@ -215,8 +258,8 @@ are compared each pass, both against what ffmpeg was actually told at the start
 | Held for | 1.5 s before anything is cut |
 
 The rounding matters: an odd source is a legitimate one — a crop can leave 721
-columns — and `Start` already writes 720 into the command line on purpose.
-Comparing raw numbers would cut such a file once a second forever.
+columns — and `Start` already opens the encoder at 720 on purpose. Comparing raw
+numbers would cut such a file once a second forever.
 
 The **1.5 seconds** are there for the standard search. A search walks through
 several line counts on its way to an answer (see
@@ -237,26 +280,26 @@ it. `PushVideo()` now takes the frame's dimensions and format and drops anything
 that does not match, which covers the fraction of a second between the source changing and
 the app noticing.
 
-The same comparison catches an older case for free. The rate written into `-r` is
-the measured arrival rate, and that measurement counts frames over a window of at
-least a second rather than averaging — so a recording started immediately after a
-graph rebuild can latch a half-filled window and write the wrong number into the
-command line. A second and a half later it no longer matches what is arriving,
-and the recording continues in a new file at the correct rate.
+The same comparison catches an older case for free. The rate the file is opened
+with is the measured arrival rate, and that measurement counts frames over a
+window of at least a second rather than averaging — so a recording started
+immediately after a graph rebuild can latch a half-filled window and open the
+file at the wrong rate. A second and a half later it no longer matches what is
+arriving, and the recording continues in a new file at the correct rate.
 
 ## When the encoder cannot keep up
 
 Since 6.0, like OBS. Should not happen on a sane PC, but a slow one with a slow
 preset gets there.
 
-The writer thread notes when it last had nothing left to write
+The video thread notes when it last had nothing left to write
 (`caughtUpTicks`). An encoder that keeps up gets there after every frame. One
-that does not never gets there again, because the pipe blocks for longer than a
+that does not never gets there again, because each frame takes longer than a
 frame lasts. A slow source looks nothing like that: the held frame goes out
 again at once.
 
 - Behind for **3 s** on end sets `encoderBehind()`; at the start **8 s**,
-  because ffmpeg opens its encoder while the first frames pile up.
+  because the encoder settles in while the first frames pile up.
 - A toast once per recording: *Encoder overloaded — try a faster preset, or a
   lower resolution or frame rate.*
 - The recording indicator shows a second line while it lasts.
@@ -280,11 +323,46 @@ The answers come back through `Collect()` in `FeedRecorder()`, once a frame. A
 start called off in the meantime ignores its answer. The graphics adapter for
 the encoder cache is asked on the encoder probe's thread.
 
-## When ffmpeg dies
+The remaining time is worked out from what the encoders actually produced, in
+bytes per second. Up to 6.0 it counted what went into the pipe — raw frames —
+and so ran out hundreds of times too early.
 
-`FeedRecorder()` also checks `recorder_.failed()` each pass. If the child process
-exited on its own, the recording is stopped cleanly and the error is shown as a
-toast, rather than the writer thread continuing to fill a dead pipe.
+## When something fails
+
+`failed()` is set when the encoder could not open, when encoding fails, and when
+writing fails. `FeedRecorder()` checks it each pass, stops the recording cleanly
+and shows the reason as a toast. The reason is ffmpeg's own first error line,
+with the name of what said it — `h264_nvenc: No capable devices found` — not a
+generic one.
+
+A file whose writing failed somewhere is still closed as well as it can be, and
+the log says it was not finished cleanly.
+
+## In the process, not beside it
+
+Since 6.1. The child process cost a copy of every frame — into the pipe, and
+out of it again on the other side — and a second program that only spoke
+through its exit code and a few lines of text. Inside the process:
+
+- **One copy fewer per frame.** The buffer the readback lands in is the one the
+  encoder reads.
+- **Errors are known exactly.** Which call failed, with what, and which options
+  the encoder ignored.
+- **No ffmpeg.exe.** The download is the four libraries; see [ffmpeg](ffmpeg).
+- **AVIF and the remuxer** use the same libraries. AVIF gained correct HDR tags
+  on the way, which the ffmpeg 9 command line had stopped writing; see
+  [Screenshots](Screenshots).
+
+What it costs:
+
+- **The encoder's CPU time is qBlank's now** in the Task Manager. x264 at
+  640×480 50p is about a quarter of a core, x265 nearly three cores. That was
+  always spent; it used to be listed under ffmpeg.
+- **NVENC keeps about 80 MB** of driver memory in the process after the first
+  recording. The child process gave it back when it ended.
+- **A crash of qBlank loses an MP4.** The child process used to notice its input
+  ending and finish the file. Now nothing is left to write the `moov` atom. MKV
+  plays up to the crash, as it always did.
 
 ## When it ends
 
