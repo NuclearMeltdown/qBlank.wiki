@@ -1,7 +1,7 @@
 # qBlank
 
 This wiki is the long version. The [README](https://github.com/NuclearMeltdown/qBlank)
-says what qBlank is, the [manual](https://nuclearmeltdown.github.io/qBlank/manual.html)
+says what qBlank is, the [manual](https://qblank.com/manual.html)
 (English and German) how to use it; the pages here say how each part works,
 which file it lives in, and why it was built the way it was.
 
