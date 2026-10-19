@@ -1,7 +1,7 @@
 # Audio
 
 `src/audio/audio_engine.cpp`, `src/audio/dshow_audio_capture.cpp`,
-`src/audio/mic_capture.cpp`, `src/audio/audio_ring.cpp`
+`src/audio/source_capture.cpp`, `src/audio/audio_ring.cpp`
 
 The path is: capture device → ring buffer → WASAPI render endpoint.
 
@@ -118,20 +118,34 @@ delivering rather than how loud you have it. A silent meter therefore means no
 signal, not a muted output — which is the question you actually want answered
 when nothing is coming out.
 
-Both the capture input and the microphone have one.
+Both the capture input and every recording source have one.
 
-## The microphone
+## Recording sources
 
-`mic_capture.cpp`. An optional second WASAPI capture with its own gain.
+`source_capture.cpp`. Any number of extra sounds for the recording, each with
+its own gain, added and removed on the audio tab.
 
-- **Never played back.** You already hear yourself.
-- **Never mixed** into the playback path.
-- Recorded at whatever rate its device runs at. Recorded together with the
-  capture input, it is resampled onto the capture's rate and held to its clock,
-  so the two cannot drift apart over an hour; the capture input itself is
-  never resampled.
+| Kind | Records |
+|---|---|
+| Input | a microphone, or any other input device |
+| Output device | what plays on that device (WASAPI loopback) |
+| System sound | everything Windows plays except qBlank (process loopback, Windows 10 2004+) |
 
-See [Recording](Recording) for the track layout options.
+- **Never played back** and never mixed into what you hear.
+- **System sound leaves qBlank out**, so the game is not in the file twice. An
+  output device has no such filter: if the card plays there too, the settings
+  warn that it would be recorded twice.
+- **An idle output delivers nothing**: a loopback on a device that plays
+  nothing gets no packets at all. qBlank plays silence on it while the source
+  is open. Process loopback delivers silence by itself.
+- **Open only while used**: while recording, and while the settings are open
+  so the meter means something. Longer would light the Windows privacy
+  indicator for nothing.
+- The list starts with an input and the system sound, both off. Settings from
+  before the list keep their microphone as the first input.
+- During a recording only the gain can change: the tracks are laid out.
+
+See [Recording](Recording#track-layout) for the track layout.
 
 ## Device loss
 

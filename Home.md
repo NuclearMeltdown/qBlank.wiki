@@ -39,7 +39,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 | [Recording](Recording) | Encoding in the process, the audio master clock, containers and splitting |
 | [Encoder settings](Encoder-settings) | One set of names translated into four vendors' own |
 | [ffmpeg](ffmpeg) | Loading its libraries, downloading them, and probing what the hardware can do |
-| [Audio](Audio) | WASAPI passthrough, drift correction, the microphone, track layout |
+| [Audio](Audio) | WASAPI passthrough, drift correction, recording sources, track layout |
 | [Screenshots](Screenshots) | PNG, JPEG, JPEG XR and AVIF, why WIC rather than ffmpeg, and the two grab points |
 | [Virtual camera](Virtual-camera) | The DirectShow filter, the source 1:1, the shared memory, and the DLL name problem |
 

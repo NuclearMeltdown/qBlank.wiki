@@ -251,7 +251,7 @@ that draws them.
 | `screenshotJobs_` | App | reading out, saving and freeing [screenshots](Screenshots#nothing-waits-for-the-gpu-or-the-disk) |
 | `folderJobs_` | App | the folder to open: made again, or the default |
 | `disk_` | RecordingControl | [start checks, free space, file size](Recording#the-disk-is-asked-elsewhere) |
-| `worker_` | MicCapture | opening and closing the microphone |
+| `worker_` | SourceCapture | opening and closing a recording source (one per source) |
 | `deviceJobs_` | Settings window | device lists, probes, the card's own audio |
 | `setupJobs_` | Settings window | the shortcuts, the virtual camera's registration |
 

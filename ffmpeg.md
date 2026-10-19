@@ -27,7 +27,7 @@ for why):
 | `avcodec-63.dll` | The encoders |
 | `avformat-63.dll` | MKV and MP4, writing and reading |
 | `avutil-61.dll` | Frames, buffers, options, the log |
-| `swresample-7.dll` | The microphone onto the capture's clock |
+| `swresample-7.dll` | The recording sources onto the recording's clock |
 
 They are looked for in one place only: the `ffmpeg` folder next to
 `qBlank.exe`, where the download puts them. Not in `PATH`, and there is no path

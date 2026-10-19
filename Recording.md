@@ -132,7 +132,7 @@ capture cannot be recorded, which helps nobody.
 | Thread | Does |
 |---|---|
 | Video | Opens the encoders and the file (`Open()`), then encodes the frames |
-| Audio | Pulls both sources, makes the mix, encodes every track |
+| Audio | Pulls every source, makes the mix, encodes every track |
 | Muxer | Writes the packets to the file, from a queue |
 | Closer | After `Stop()`: flushes the encoders and writes the index |
 
@@ -203,31 +203,40 @@ instead of "Audio 1" and "Audio 2".
 
 ## Track layout
 
-With both a capture source and a microphone, three layouts are available:
+Each [recording source](Audio#recording-sources) picks where it goes: **mixed
+and separate** (default), **mixed only** or **separate only**.
 
-| Mode | Tracks in the file |
+- **Mix** first, as the default track, once two sounds go into it, the card's
+  included.
+- **Capture** next, if the card has sound — unless every source is mixed only;
+  then the mix says it all.
+- **One track per source** that is not mixed only, named after its device, or
+  "System sound".
+- Fewer than two sounds for the mix make none, and every sound gets its own
+  track, whatever it picked.
+
+| Card plus | Tracks in the file |
 |---|---|
-| Both (default) | Mix, Capture, Microphone |
-| Mixed only | Mix |
-| Separate only | Capture, Microphone |
+| microphone, mixed and separate | Mix, Capture, Microphone |
+| microphone, mixed only | Mix |
+| microphone, separate only | Capture, Microphone |
+| microphone (both), an output (separate), system sound (mixed) | Mix, Capture, Microphone, the output |
 
 AAC at 192 kbit/s each. The capture track is exactly what the device delivered —
 no resampling, no volume. See [Audio](Audio) for why that matters.
 
 **The mix is a plain sum**, made in qBlank, so the game is as loud in it as on
-its own track. The sum can clip if both are hot; that is what the level meters
+its own track. The sum can clip if the sounds are hot; that is what the level meters
 are for.
 
-**The microphone is brought onto the capture's clock** when both are recorded.
-A mix needs both on one rate, and two devices never quite agree on what 48 kHz
-is, so over an hour a microphone track would drift away from the picture.
-`swresample` converts it, and once a second the recorder looks at how much
-microphone is waiting: the lowest point over that second is held near 15 ms by
-asking for a few samples more or fewer — a tenth of the distance per second,
-never more than 0.2 %, far below hearing. The log says how often it ran dry or
-overflowed. A microphone recorded alone goes in as delivered.
-
-The microphone is never played back and never mixed into what you hear.
+**Every source is brought onto the recording's clock**: the card's, or without
+card sound a wall clock at 48 kHz. Two devices never quite agree on what 48 kHz
+is, so over an hour a source would drift away from the picture. `swresample`
+converts each one, and once a second the recorder looks at how much of it is
+waiting: the lowest point over that second is held near 15 ms by asking for a
+few samples more or fewer — a tenth of the distance per second, never more
+than 0.2 %, far below hearing. A source that runs dry is filled with silence,
+one half a second ahead is cut back; the log says how often either happened.
 
 ## Containers, and the remuxer
 

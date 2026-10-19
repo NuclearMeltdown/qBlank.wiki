@@ -117,7 +117,7 @@ technically is. In screen order:
 | **Source** | the card and the signal coming out of it |
 | **Picture** | what is done to that signal for viewing |
 | **HDR** | the whole subject, including what the outputs write |
-| **Audio** | playback, delay, levels, microphone |
+| **Audio** | playback, delay, levels, recording sources |
 | **Display** | the picture window: graphics API, behaviour, volume readout, fullscreen |
 | **Recording** | everything that leaves qBlank as a file or a camera |
 | **Encoder** | ffmpeg, which encoder, and what it is told |
@@ -280,7 +280,7 @@ Both sides go through the same normalisation, so *Größe*, *Groesse* and
 *grosse* are one word. Dots, slashes and apostrophes join rather than split,
 because *H.264*, *A/V* and *BT.601* are typed as one word. Words like *the*,
 *for* or *der* are dropped. A section's name narrows a search
-(*microphone gain*) but never finds anything on its own, since every control in
+(*recording sources gain*) but never finds anything on its own, since every control in
 that section would match.
 
 **Order.** What matches the label as it reads comes first, up to twelve. Guesses

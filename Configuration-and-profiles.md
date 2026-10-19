@@ -41,7 +41,7 @@ struct Profile {
   long autoSelectStandard = 0;  // which detected standard means this profile
   CaptureSettings capture;   // device, input, format, video standard
   ImageSettings image;       // scaling, deinterlacing, composite filter, crop, colour
-  AudioSettings audio;       // devices, buffer, offset, volume, microphone
+  AudioSettings audio;       // devices, buffer, offset, volume, recording sources
 };
 ```
 
