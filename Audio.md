@@ -141,7 +141,8 @@ its own gain, added and removed on the audio tab.
 - **Open only while used**: while recording, and while the settings are open
   so the meter means something. Longer would light the Windows privacy
   indicator for nothing.
-- The list starts empty: only the card's sound, the rest is added by hand.
+- The card's sound heads the list, fixed, with its meter; it is picked
+  under Source. The rest starts empty and is added by hand below it.
   Settings from before the list keep their microphone if it was used.
 - During a recording only the gain can change: the tracks are laid out.
 
