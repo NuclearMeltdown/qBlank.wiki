@@ -32,6 +32,9 @@ which says "your card cannot" instead of "qBlank cannot".
 `Recorder::FamilyOf()` maps an ffmpeg encoder name onto one of four families by
 suffix — `_nvenc`, `_amf`, `_qsv`, and everything else as software.
 
+The [lossless encoders](Recording#lossless) take none of these settings: rate
+control and the rest are greyed out.
+
 ## Automatic means nothing is passed
 
 Everything defaults to automatic, and automatic means **nothing is passed at

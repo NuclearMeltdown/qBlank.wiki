@@ -129,7 +129,8 @@ The `duplicated_` counter is what the statistics overlay reports.
 
 The picture at **source resolution, after crop, deinterlacing and rotation, and
 before window scaling**. Window size does not affect the result, and neither does
-sharpening.
+sharpening. **Unfiltered** records the card's frames instead, see
+[below](#unfiltered).
 
 Odd sizes break 4:2:0 chroma, so the width and height are always rounded down by a
 pixel (`width & ~1`). The alternative is telling somebody their 1439 pixel
@@ -146,9 +147,21 @@ capture cannot be recorded, which helps nobody.
 
 The muxer has its own thread because **the disk may pause and the encoders must
 not**. A drive that wakes up takes a second; the packets wait in the queue
-meanwhile. Past 512 MB of them the disk is simply slower than the encoder, and
+meanwhile, up to 512 MB: seconds of an encoded file, under two of an
+uncompressed one. Past that the disk is simply slower than the encoder, and
 the recording stops with *The disk cannot keep up with the writing* rather than
 running out of memory.
+
+**Larger buffer in memory** (Recording tab, since 6.1) raises the 512 MB to
+1–256 GB. Nothing is reserved; it only fills while the disk is behind.
+
+- The size is a ceiling: the buffer takes at most what is free beyond 2 GB
+  left for other programs, checked at the start and once a second, never less
+  than 512 MB. The log says what it got against what was set.
+- The indicator shows the fill from 10 %, amber from 75 %. A toast at 75 %,
+  again only once it fell below half.
+- Full stops the recording; what is in the buffer still goes into the file.
+- The disk space check counts what still waits in it.
 
 `Stop()` returns at once. What the encoders still hold — look-ahead and
 B-frames, the last part of an audio frame — and the container's index take
@@ -209,6 +222,67 @@ the log says `Recording: <encoder> ignored <names>`.
 **Named audio tracks**, so a player and an editor both show which is which
 instead of "Audio 1" and "Audio 2".
 
+## Lossless
+
+Since 6.1, three encoders that keep every sample. They are never picked
+automatically and sit last in the list, under a line of their own.
+
+| Encoder | Container | Picture | HDR |
+|---|---|---|---|
+| H.265 lossless (NVENC), `tune=lossless` | MKV | `yuv444p` | `yuv444p16le`, ten bits |
+| UT Video, median prediction | AVI | `yuv444p` | recorded as SDR |
+| Uncompressed | AVI | `bgr24` | recorded as SDR |
+
+- **Always 4:4:4.** The 4:4:4 switch is greyed out and shown on.
+- **The container follows the encoder.** AVI because that is where editors look
+  for UT Video and raw frames. ffmpeg writes it as OpenDML, so no 4 GB limit.
+  The sound goes in as PCM `s16le`.
+- **Uncompressed skips the encoder.** The GPU draws `bgr24` bottom-up, rows
+  padded to four bytes, which is exactly how an AVI holds it, and the buffer
+  goes into the file as a packet.
+- **Rate controls are greyed out**; there is nothing to control.
+- **HDR on UT Video or uncompressed** is recorded as SDR, with a toast.
+- **The disk estimate** goes by picture size and rate: three bytes a pixel,
+  half that for the two codecs. Real captures came to about 0.3.
+
+UT Video and NVENC decode bit for bit to the same frames, and the
+uncompressed AVI matches a screenshot exactly.
+
+### Unfiltered
+
+`record.unfiltered`, lossless only. The card's frames as they arrive: without
+deinterlacing, crop, scaling or filters, at the card's own rate. Off, the file
+holds the picture as it is seen.
+
+**Nothing is converted or read back.** `FeedFrameConsumers()` hands the frame
+the renderer just uploaded (`uploadedFrame()`) to `PushCardFrame()`, which
+copies it into the pool. The GPU passes for the recording do not run.
+
+**What the encoder gets** (`src/record/card_pixels.cpp`, `PlanCard()`). The
+card's bytes as they are where the encoder takes them; else one repack on the
+video thread, the same samples in another order:
+
+| Card | Uncompressed | UT Video | NVENC |
+|---|---|---|---|
+| YUY2, UYVY, YVYU | as is | `yuv422p` | `yuv444p`, each chroma sample twice |
+| NV12 | as is | `yuv420p` | as is |
+| I420, YV12 | as is | as is | as is |
+| P010 | — | — | as is |
+| RGB24 | as is | `gbrp` | `gbrp` |
+| RGB32, ARGB32 | `bgr24` | `gbrp` | `gbrp` |
+
+NVENC has no lossless 4:2:2, hence the doubled chroma. A card format the
+encoder does not take is recorded filtered, and a toast says so.
+
+- **Tags** come from how the renderer reads the card: range, matrix, transfer.
+  An interlaced card stays one woven frame, tagged top or bottom field first
+  from the profile or the card.
+- **View aids stay on**; they never reach these frames.
+- **The file is cut** when the card's format changes, not only its size, or
+  when HDR comes or goes.
+
+Tested on RGB24, ARGB32 and YUY2: all three encoders decode to the same frames.
+
 ## Track layout
 
 Each [recording source](Audio#recording-sources) picks where it goes: **mixed
@@ -248,7 +322,8 @@ one half a second ahead is cut back; the log says how often either happened.
 
 ## Containers, and the remuxer
 
-MKV and MP4, with **MKV the default because it survives a crash**: a truncated
+MKV and MP4, and AVI for [lossless](#lossless) UT Video and uncompressed. **MKV
+is the default because it survives a crash**: a truncated
 MKV plays right up to the point the power went out, where an MP4 whose `moov`
 atom was never finalised has no header and will not open at all. That now
 includes a crash of qBlank itself, see
@@ -264,7 +339,8 @@ the front, so a player can start before the whole file has arrived.
 
 - Nothing is overwritten: a name that is taken gets ` (1)`, ` (2)` …
 - A stream MP4 has no tag for is refused up front, in a sentence that says
-  re-encoding would be needed.
+  re-encoding would be needed. That covers UT Video and raw AVIs; lossless
+  H.265 goes across.
 - Cancel is checked while reading, so it does not sit out a long file. A file
   finished before the cancel is kept; a half-written one is deleted.
 
