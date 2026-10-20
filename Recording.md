@@ -48,9 +48,17 @@ ever passing through system memory:
 A slot goes Free → Writing → Ready → Converting → Free. The log line says
 `nv12 on the GPU`.
 
-**Still read back:** software encoders, 4:4:4 (no encoder's GPU frames hold
-it), Quick Sync (takes only its own `qsv` frames, not D3D11 ones) and the
-virtual camera.
+**4:4:4 goes as CUDA frames**, to NVENC, the one hardware encoder that takes
+it; no D3D11 format holds planar 4:4:4. The yuv pass draws the three planes
+one under the other. The recorder's device copies the slot into a texture of
+its own (CUDA does not register one shared by NT handle) and hands the slot
+back; three `cuMemcpy2DAsync` move the planes into a frame of the pool.
+`nvcuda.dll` is loaded at run time; without it 4:4:4 is read back. Measured at
+1080p: 265 MB less RAM, CPU 18 % of one core instead of 24 %, files identical
+to the readback.
+
+**Still read back:** software encoders, Quick Sync (takes only its own `qsv`
+frames, not D3D11 ones) and the virtual camera.
 
 **Falls back without a restart** when the renderer cannot share
 (`RefuseShared()`), or after three frames in a row that do not come through.
