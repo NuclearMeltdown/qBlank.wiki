@@ -141,8 +141,8 @@ its own gain, added and removed on the audio tab.
 - **Open only while used**: while recording, and while the settings are open
   so the meter means something. Longer would light the Windows privacy
   indicator for nothing.
-- The list starts with an input and the system sound, both off. Settings from
-  before the list keep their microphone as the first input.
+- The list starts with one input, off; anything else is added by hand.
+  Settings from before the list keep their microphone.
 - During a recording only the gain can change: the tracks are laid out.
 
 See [Recording](Recording#track-layout) for the track layout.
