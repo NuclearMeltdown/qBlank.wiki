@@ -129,9 +129,13 @@ its own gain, added and removed on the audio tab.
 
 | Kind | Records |
 |---|---|
-| Input | a microphone, or any other input device |
-| Output device | what plays on that device (WASAPI loopback) |
+| Input | a microphone or other input device, or what plays on an output device (WASAPI loopback) |
 | System sound | everything Windows plays except qBlank (process loopback, Windows 10 2004+) |
+
+An input's device list holds both sides, microphones first, then the outputs:
+a virtual cable is a microphone on one end and an output on the other, and
+with sound split over several of them (one for the game, one for voice chat)
+each gets its own entry and track.
 
 - **Never played back** and never mixed into what you hear.
 - **System sound leaves qBlank out**, so the game is not in the file twice. An
