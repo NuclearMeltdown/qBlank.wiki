@@ -125,6 +125,8 @@ Both the capture input and every recording source have one.
 `source_capture.cpp`. Any number of extra sounds for the recording, each with
 its own gain, added and removed on the audio tab.
 
+![Recording sources: the card audio, an input and the system sound, each with gain, tracks and level, and Add](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/shots/audio.png)
+
 | Kind | Records |
 |---|---|
 | Input | a microphone, or any other input device |

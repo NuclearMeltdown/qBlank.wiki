@@ -36,7 +36,8 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 
 | Page | What it covers |
 |---|---|
-| [Recording](Recording) | Encoding in the process, the audio master clock, containers and splitting |
+| [Screen and window](Screen-and-window) | Desktop Duplication, Windows.Graphics.Capture, and exclusive fullscreen |
+| [Recording](Recording) | Encoding in the process, the audio master clock, containers, splitting and the replay |
 | [Encoder settings](Encoder-settings) | One set of names translated into four vendors' own |
 | [ffmpeg](ffmpeg) | Loading its libraries, downloading them, and probing what the hardware can do |
 | [Audio](Audio) | WASAPI passthrough, drift correction, recording sources, track layout |
@@ -51,7 +52,7 @@ hardware: a StarTech PEXHDCAP60L, a PAL SNES over composite, and a GameCube at
 | [The settings window](The-settings-window) | A window of its own, what it shows for which source, search, and the stutter that took three fixes |
 | [Configuration and profiles](Configuration-and-profiles) | What is stored, where, and what a profile holds |
 | [Updates](Updates) | Checking GitHub, replacing a running executable, and the bridge out of the old name |
-| [Shortcuts](Shortcuts) | The key list and how rebinding works |
+| [Shortcuts](Shortcuts) | The key list, how rebinding works, and system-wide keys |
 | [Translations](Translations) | Why the strings sit inline instead of in a table |
 | [Building](Building) | Toolchain, build script, what ends up in the binary |
 

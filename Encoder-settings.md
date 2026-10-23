@@ -169,6 +169,17 @@ on the current one. It costs latency inside the encoder, which does not matter
 here — the recording is already a couple of frames behind the screen and the
 screen is not affected.
 
+## All encoder chips
+
+`split_encode_mode=forced`, NVENC with H.265 and AV1, since 7.0, off by
+default. Larger cards carry more than one NVENC; a frame normally goes to one
+of them. With **All encoder chips** the driver cuts each frame into one strip
+per chip.
+
+Measured on an RTX 4080, AV1 at 1440p, preset p7: **110 → 183 fps**. At the
+same data rate a little less quality, at the strip edges. No effect with one
+chip; greyed out for H.264, which cannot be split.
+
 ## Adaptive quantisation
 
 Spending bits where the eye looks rather than evenly across the frame.

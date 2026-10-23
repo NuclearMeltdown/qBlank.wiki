@@ -48,6 +48,12 @@ ever passing through system memory:
 A slot goes Free → Writing → Ready → Converting → Free. The log line says
 `nv12 on the GPU`.
 
+**A slot goes back by fence** since 7.0: the split signals an `ID3D11Fence`,
+and a threadpool wait frees the slot once the GPU is through with it. Before,
+the slot went back as soon as the split was queued, the renderer's next
+picture into it waited for the split on the GPU, and the display with it: on
+Silent Hill f at 1440p it dropped 36 frames a second while recording, now none.
+
 **4:4:4 goes as CUDA frames**, to NVENC, the one hardware encoder that takes
 it; no D3D11 format holds planar 4:4:4. The yuv pass draws the three planes
 one under the other. The recorder's device copies the slot into a texture of
@@ -106,24 +112,35 @@ const bool audioStalled =
 Two seconds of no progress, then the wall clock takes over and a warning goes to
 the log.
 
-### Every frame in the timeline gets written
+### Every frame at its slot
 
 ```cpp
-for (uint64_t i = written; i < target && running; ++i) {
+uint64_t first = written;
+if (!raw && target - written > 1) {
+  first = target - 1;                      // the slots before stay a gap
+  leftOut_.fetch_add(first - written, …);
+}
+for (uint64_t i = first; i < target && running; ++i) {
   frame->pts = (int64_t)i;
   result = av.avcodec_send_frame(s->video, frame);
-  if (result >= 0) result = s->Drain(s->video, s->videoStream, &s->videoPacket);
   …
-  if (!fresh || i > written) duplicated_.fetch_add(1, …);
 }
 ```
 
-Skipping one would make the video shorter than the audio and desync the file for
-good. If the encoder stalls, it stalls right here — which is exactly where the
-waiting belongs, on the video thread and not on the renderer. A repeated frame
-is the same buffer sent again with the next number.
+A frame placed a slot early would make the video shorter than the audio and
+desync the file for good, so each goes out at its slot's number. If the encoder
+stalls, it stalls right here — on the video thread, not on the renderer.
 
-The `duplicated_` counter is what the statistics overlay reports.
+**Slots it fell behind on are left out**, since 7.0. Up to 6.1 the held frame
+was encoded again into each one: a whole frame of encoder time apiece, which
+kept an encoder near its limit behind for good, with the one picture over and
+over in the file. Now it goes out once, at the newest slot due. The gap before
+it plays as the previous frame standing, the same as a repeat, and the
+encoder's time goes to the next fresh frame. Uncompressed keeps every slot: a
+repeat there is one more reference to the same buffer.
+
+`duplicated_` counts both, for the statistics overlay; `leftOut()` only the
+slots the encoder was still busy for, which the file shows as a stutter.
 
 ## What gets recorded
 
@@ -135,6 +152,18 @@ sharpening. **Unfiltered** records the card's frames instead, see
 Odd sizes break 4:2:0 chroma, so the width and height are always rounded down by a
 pixel (`width & ~1`). The alternative is telling somebody their 1439 pixel
 capture cannot be recorded, which helps nobody.
+
+**Resolution** (`record.maxLines`, since 7.0) caps the short side, 2160 down to
+360: 720 means 1280×720 lying down and 720×1280 turned (`CappedRecordSize()`).
+Only ever down, both sides even. The delivery pass scales into a target of the
+recording's own, so the screen and the camera keep their size. Unfiltered
+ignores it.
+
+A [screen or a window](Screen-and-window) is recorded the same way as a card.
+
+**Where files go.** Lossless ones into `raw\` as `qBlank-raw_…`, replay clips
+into `clips\` as `qBlank-clip_…`, so neither sits among the recordings somebody
+shares. Named to the second, with a number when that name is taken.
 
 ## Threads
 
@@ -432,9 +461,40 @@ again at once.
   lower resolution or frame rate.*
 - The recording indicator shows a second line while it lasts.
 - Catching up clears it, and the log says so.
+- Slots [left out](#every-frame-at-its-slot) get a toast of their own, *Frames
+  dropped — the encoder fell behind*: at the first, and again when new ones
+  follow half a minute without.
 
-The file stays in sync either way: frames that cannot be written in time are
-dropped from the recording and the held one is repeated, by Rule 2.
+The file stays in sync either way, by Rule 2. On a card with more than one
+NVENC, [All encoder chips](Encoder-settings#all-encoder-chips) is the bigger
+lever.
+
+## Replay
+
+Since 7.0. The **Replay** tab keeps the newest seconds of what is encoded,
+5 s to 30 min, 60 by default. **Shift+F9** saves them as a clip, **Ctrl+F9**
+switches it; both can be [system-wide](Shortcuts#system-wide).
+
+![The Replay tab: on, 60 s, in memory at most 4 GB](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/shots/replay.png)
+
+- **The same encoders.** With the replay on they run without a file, and a
+  recording is one more output on them (`StartFile()`, `StopFile()`), begun and
+  ended at a keyframe asked for at once. A clip during a recording costs no
+  second encoder session, and a split loses no frame and repeats none.
+- **Packets, not frames.** The ring holds the encoded packets of the picture
+  and every sound track and lets the oldest go as new ones come. A clip starts
+  at its first keyframe: at least the length set, at most a keyframe interval
+  more. It is written on a muxer thread, like a recording.
+- **In memory** at most what is free beyond the 2 GB
+  [left for other programs](#threads). The tab says what the length takes.
+- **On disk** (`replayOnDisk`) the pictures go into files of about a second
+  under `clips\.replay` (`src/record/replay_disk.cpp`), each begun at a keyframe
+  and written on a thread of their own, so the encoders never wait. The ring
+  keeps each packet without its data: its file and its place in it. Sound stays
+  in memory; it is small. A clip being saved keeps the files it reads until it
+  is done.
+- A disk that fails or falls behind ends the replay with a toast. The
+  recording, if any, runs on.
 
 ## The disk is asked elsewhere
 

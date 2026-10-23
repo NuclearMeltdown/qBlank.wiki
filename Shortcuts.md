@@ -19,6 +19,8 @@ These can be reassigned under **Settings → Keys**:
 | F7 | Detect video standard |
 | F8 | Detect border |
 | F9 | Start / stop recording |
+| Shift+F9 | Save the replay as a clip |
+| Ctrl+F9 | Replay on / off |
 | F10 | Screenshot |
 | Ctrl+F10 | Screenshot to the clipboard |
 | F11 | Freeze |
@@ -61,9 +63,10 @@ you can get stuck inside.
 
 ```cpp
 enum class HotkeyAction {
-  Fullscreen, Settings, Stats, RestartCapture, ReinitCard, Record,
-  Screenshot, ScreenshotClipboard, Freeze, Compare, BypassFilters,
-  DetectCrop, DetectStandard, RemeasureRange, Mute, VolumeUp, VolumeDown, Count
+  Fullscreen, Borderless, Settings, Stats, Toolbar, RestartCapture, ReinitCard,
+  Record, ReplaySave, ReplayToggle, Screenshot, ScreenshotClipboard, Freeze,
+  Compare, BypassFilters, DetectCrop, DetectStandard, RemeasureRange, Mute,
+  VolumeUp, VolumeDown, Count
 };
 
 struct HotkeyBinding {
@@ -72,7 +75,7 @@ struct HotkeyBinding {
 };
 ```
 
-Seventeen actions, each with one binding, held in a `Hotkeys` struct indexed by
+Twenty-one actions, each with one binding, held in a `Hotkeys` struct indexed by
 the enum. `HotkeyAction::Count` doubles as "no action bound to this
 combination", which is what `Hotkeys::Find()` returns on a miss.
 
@@ -120,6 +123,27 @@ was and what replaced it.
 
 Modifiers must match **exactly** — `HotkeyBinding::Matches()` compares all three,
 so F9 and Shift+F9 are different bindings rather than one swallowing the other.
+
+## System-wide
+
+`src/global_hotkeys.h`, `src/global_hotkeys_win32.cpp`. Since 7.0.
+
+The keys above need qBlank's window in front. Every action can also get a
+second binding that works while a game has the keyboard, in the
+**System-wide** column of the Keys tab (`GlobalHotkeys`).
+
+![The Keys tab: the window's shortcuts and the System-wide column, with Alt+F9, Alt+Shift+F9 and Alt+F10 bound](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/shots/keys.png)
+
+- **All unbound** out of the box. A combination held system-wide is taken from
+  every other program, and that is not something to do unasked.
+- **Orange:** the combination is taken twice, or a system-wide key is another
+  action's key in the window. There the system-wide one wins.
+- **Refused** shows red: another program holds that combination
+  (`SystemHotkeys::Refused()`). The rest keep working.
+- `RegisterHotKey()` on a thread of its own, without a window. It runs only
+  while something is bound; a press wakes the main thread, which handles it
+  like a key in the window.
+- **System-wide shortcuts** switches them all off and keeps the bindings.
 
 ## Three kinds of name
 
