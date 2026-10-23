@@ -94,6 +94,14 @@ is told rather than guessing.
 Note that the transfer is kept apart from the pixel format: a card can send eight
 bit PQ, and ten bit says nothing about HDR on its own.
 
+### Screen and window
+
+Since 7.1 an HDR desktop comes as linear half floats (`Transfer::Linear`), with
+Windows' SDR white and the monitor's peak; the card's curve, paper white and
+source peak do not apply. An ordinary screen shows the desktop's white as white
+and clips above, rather than tone mapping it. See
+[Screen and window](Screen-and-window#hdr).
+
 ## The intermediate buffer
 
 `EnsureIntermediate()` allocates `R16G16B16A16_FLOAT` when the source is HDR and
