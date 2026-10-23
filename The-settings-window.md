@@ -617,6 +617,20 @@ if (where.x + 100 > desk.left && where.x < desk.right - 100 &&
 A window remembered on a monitor that is no longer there does not come up
 somewhere nobody can reach it.
 
+### Minimum size
+
+Narrower than about 620 pixels, the fields beside their labels shrink until their
+text is cut off; at 440 the tab row breaks into three lines. The separate window
+now stops where the embedded panel always has: `kSettingsMinWidth` ×
+`kSettingsMinHeight` (620 × 460) inside, in `settings_host.h`, shared by both.
+
+`WindowSpec::minWidth` / `minHeight` carry it to the platform. `WM_GETMINMAXINFO`
+turns it into a whole-window size for the monitor's scaling (`ToolMinSize`:
+`MulDiv` by the DPI, then `AdjustWindowRectExForDpi`). That message arrives
+before `WM_NCCREATE` attaches the window's state, so it cannot catch a smaller
+size remembered from before; `Window::Create` brings that up to the minimum
+with one `SetWindowPos` after creation.
+
 ## Moving to a monitor with other scaling
 
 Up to 5.0.0 the DPI scale was read once, at startup. A window dragged from a
