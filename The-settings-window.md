@@ -619,9 +619,8 @@ somewhere nobody can reach it.
 
 ### Minimum size
 
-Narrower than about 620 pixels, the fields beside their labels shrink until their
-text is cut off; at 440 the tab row breaks into three lines. The separate window
-now stops where the embedded panel always has: `kSettingsMinWidth` ×
+Dragged too small, the tab row wraps and the fields beside their labels are
+squeezed. The separate window now stops where the embedded panel always has: `kSettingsMinWidth` ×
 `kSettingsMinHeight` (620 × 460) inside, in `settings_host.h`, shared by both.
 
 `WindowSpec::minWidth` / `minHeight` carry it to the platform. `WM_GETMINMAXINFO`
