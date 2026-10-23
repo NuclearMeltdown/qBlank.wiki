@@ -56,9 +56,10 @@ Nothing is downloaded until you ask. The startup check only asks.
 
 ## "What is new"
 
-Opens the GitHub release page for the version found (`App::OpenReleasePage()`)
-rather than trying to render release notes in the settings window. GitHub already
-formats them, and the page is one click from everything else about the release.
+Opens the changelog on the website (`StartupNotices::OpenChangelog()`), under
+`de/` when the program speaks German, rather than trying to render release notes
+in the notice. The page shows every release newest first, with its notes and its
+files. Since 7.1; before, the button opened the GitHub release page.
 
 ## Errors
 
