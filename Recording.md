@@ -91,6 +91,14 @@ else               target = (uint64_t)(TicksToSeconds(now - originTicks_) * fps_
 
 Measured drift over the file: **1 ms over 15 seconds**.
 
+### The frame rate setting
+
+0 takes the source's rate. A lower one drops frames on the same timeline. One
+above the source is capped at it in `Recorder::Start`, and the stored value
+stays: a 60 set for NTSC is still there when PAL's 50 has come and gone. Card,
+screen and window each keep their own (`RecordSettings::FpsFor`), so a screen
+held at 60 leaves a card on "same as source" alone.
+
 ### When audio cannot be the master
 
 Two cases, both handled by falling back to the wall clock:
