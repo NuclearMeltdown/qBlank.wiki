@@ -160,7 +160,7 @@ Nothing for Quick Sync or software.
 
 | | |
 |---|---|
-| NVENC | `rc-lookahead=32` |
+| NVENC | `rc-lookahead=` 8, 16, 24 or 32 |
 | Quick Sync | `look_ahead=1` |
 | AMF | `preanalysis=1` |
 
@@ -168,6 +168,22 @@ Look-ahead lets the encoder see future frames before deciding how to spend bits
 on the current one. It costs latency inside the encoder, which does not matter
 here — the recording is already a couple of frames behind the screen and the
 screen is not affected.
+
+### Frames ahead
+
+NVENC only, since 7.1; before, the depth was always 32. **Frames ahead** picks
+8, 16, 24 or 32, greyed out while look-ahead is off. A value from a hand-edited
+file is rounded up to the next eight.
+
+The frames are memory. Measured with ffmpeg on AV1 at 1440p, p7, AQ and
+full-resolution multipass, peak private bytes:
+
+| Frames ahead | 0 | 8 | 16 | 24 | 32 |
+|---|---|---|---|---|---|
+| MB | 778 | 780 | 825 | 950 | 1072 |
+
+About 15 MB per frame over 8. What the extra frames buy in quality has not been
+measured.
 
 ## All encoder chips
 
