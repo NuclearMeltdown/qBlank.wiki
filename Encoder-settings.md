@@ -61,7 +61,8 @@ case Family::Qsv:
   if (quality) pair("global_quality", qualityLevel);   // no rc at all
 default:
   if (quality) pair("crf", qualityLevel);
-  if (svtav1 && !quality) pair("maxrate", "0");
+  if (svtav1 && cbr) pair("svtav1-params", "rtc=1");
+  if (svtav1 && vbr) pair("maxrate", "0");
 ```
 
 Quick Sync has no `rc`: what it does follows from **which** of bitrate or quality
@@ -84,21 +85,28 @@ all.
 bitrate are contradictory instructions and the encoders resolve them by quietly
 ignoring one; better to send only one.
 
-### SVT-AV1: constant runs as variable
+### SVT-AV1: constant only in real time
 
 SVT-AV1 takes a ceiling only with `crf`, so variable goes without one
-(`maxrate=0`). Constant it holds only in its low-delay structure
-(`pred-struct=1`), and that is too slow to record live. Measured with ffmpeg at
-1080p60 on 16 threads:
+(`maxrate=0`). Constant it refuses in its normal structure (random access) and
+quietly ran as variable up to 7.1. It holds constant only in its real-time mode
+(`rtc=1`), and that mode is made for presets 10 to 12. Measured with ffmpeg at
+1080p60 on 16 threads, noisy picture:
 
-| Preset | Low delay, CBR | Random access, VBR |
+| Preset | Real time, CBR | Random access, VBR |
 |---|---|---|
-| 9 | 58 fps | 135 fps |
-| 8 | 43 fps | 98 fps |
+| 12 | 91 fps | — |
+| 11 | 90 fps | — |
+| 10 | 73 fps | 141 fps |
+| 9 | 62 fps | 111 fps |
+| 8 | 26 fps | 83 fps |
 
-In qBlank at 640×360 it also stalled on every keyframe, two frames left out
-each time. So constant goes to SVT-AV1 as variable, and the settings say so
-under the rate control.
+So constant goes in real time, with its own presets (see below). At 6000 kbit/s
+every second lands between 5850 and 6300; on easy pictures it stays under, as
+there is no padding. It costs little picture: PSNR 32.00 against 32.12 dB at
+6000 kbit/s, 31.79 against 32.03 at 3000. In qBlank at 1080p60 the default
+left out no frame, the slowest step one on a keyframe; 10-bit works the same.
+The settings say so under the rate control.
 
 ### One quality scale for every encoder
 
@@ -138,15 +146,15 @@ but nobody finds that who is not told. Both are clamped to the same range.
 
 Seven steps, 0 fastest to 6 slowest.
 
-| Step | NVENC | Quick Sync | Software | AMF | SVT-AV1 |
-|---|---|---|---|---|---|
-| 0 | `p1` | `veryfast` | `ultrafast` | `speed` | `9` |
-| 1 | `p2` | `faster` | `veryfast` | `speed` | `8` |
-| 2 | `p3` | `fast` | `faster` | `balanced` | `7` |
-| 3 | `p4` | `medium` | `medium` | `balanced` | `6` |
-| 4 | `p5` | `slow` | `slow` | `quality` | `5` |
-| 5 | `p6` | `slower` | `slower` | `quality` | `4` |
-| 6 | `p7` | `veryslow` | `veryslow` | `quality` | `3` |
+| Step | NVENC | Quick Sync | Software | AMF | SVT-AV1 | SVT-AV1 constant |
+|---|---|---|---|---|---|---|
+| 0 | `p1` | `veryfast` | `ultrafast` | `speed` | `9` | `12` |
+| 1 | `p2` | `faster` | `veryfast` | `speed` | `8` | `12` |
+| 2 | `p3` | `fast` | `faster` | `balanced` | `7` | `11` |
+| 3 | `p4` | `medium` | `medium` | `balanced` | `6` | `11` |
+| 4 | `p5` | `slow` | `slow` | `quality` | `5` | `10` |
+| 5 | `p6` | `slower` | `slower` | `quality` | `4` | `10` |
+| 6 | `p7` | `veryslow` | `veryslow` | `quality` | `3` | `9` |
 
 AMF has three names, so the seven steps fold onto them. AMF also spells the
 option `quality` rather than `preset`.
@@ -154,7 +162,8 @@ option `quality` rather than `preset`.
 SVT-AV1 numbers its presets, lower is slower. 10 and up warn of artefacts
 outside its real-time mode, 12 is the same as 11, so the fastest step is 9.
 Measured with ffmpeg at 1080p60 on 16 threads: 9 at 128 fps, 8 at 101, 7 at 68;
-x265 `veryfast` at 82 for comparison.
+x265 `veryfast` at 82 for comparison. Constant runs in real time, which falls
+under 60 fps below 10, so there the seven steps fold onto 12 to 9.
 
 ### The old speed setting
 
@@ -171,7 +180,7 @@ if (const char* preset = PresetName(family, settings.preset)) {
 
 Nobody's existing configuration changes meaning. For SVT-AV1 the speed setting
 takes the same steps as the table, `ultrafast` to `medium` being 9 to 5; the
-default `veryfast` is 8.
+default `veryfast` is 8, or 12 for constant.
 
 ## Tuning
 
