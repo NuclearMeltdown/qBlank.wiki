@@ -525,6 +525,28 @@ every replay clip that holds the moment get a chapter there when they close.
   says so instead. Without a recording or the replay running it says that.
 - The [remuxer](#containers-and-the-remuxer) copies the chapters into the MP4.
 
+## Pause
+
+After 7.1.1. **Pause** pauses the file and resumes it; it can be
+[system-wide](Shortcuts#system-wide), and the right-click menu has
+**Pause recording** with a tick while it lasts.
+
+- **One file, no gap.** `PauseFile()` ends the file at a keyframe and goes on
+  at the next one; the pause is taken out of the times, so the player sees one
+  piece. Sound goes on from the packet nearest the picture.
+- **The slot, as a marker.** Pause, resume, start and stop take the slot the
+  next picture is sent in, read before the keyframe is asked for. Up to 7.1.1
+  start and stop took the newest picture out of the encoder; its lookahead
+  holds half a second back, and a keyframe of its own in there cut that much
+  early.
+- **Clips go on.** The [replay](#replay) is not paused: a clip in a pause holds
+  everything, the paused part too. A [marker](#markers) set in a pause lands
+  where the file goes on.
+- **Splits.** A new file, [by size](#by-file-size) or
+  [for a new source](#when-the-source-changes), starts paused.
+- **Shown** as *PAUSED* in the corner and the status panel, in amber; the
+  toolbar time stands still in amber; the tray tooltip says *Recording paused*.
+
 ## The disk is asked elsewhere
 
 Since 6.0 nothing in a recording waits on the disk on the render thread. A

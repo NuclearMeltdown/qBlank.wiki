@@ -22,6 +22,7 @@ These can be reassigned under **Settings → Keys**:
 | Shift+F9 | Save the replay as a clip |
 | Ctrl+F9 | Replay on / off |
 | Ctrl+Shift+F9 | Set a [marker](Recording#markers) |
+| Pause | [Pause / resume recording](Recording#pause) |
 | F10 | Screenshot |
 | Ctrl+F10 | Screenshot to the clipboard |
 | F11 | Freeze |
