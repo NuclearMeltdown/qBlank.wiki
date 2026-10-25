@@ -341,7 +341,11 @@ and separate** (default), **mixed only** or **separate only**.
 | microphone, separate only | Capture, Microphone |
 | microphone (both), an output (separate), system sound (mixed) | Mix, Capture, Microphone, the output |
 
-AAC at 192 kbit/s each. The capture track is exactly what the device delivered —
+AAC at 192 kbit/s each. After 7.1.1 **Audio bitrate** in the Recording tab sets
+it, 96 to 320 kbit/s (`record.audioKbps`); an AVI takes PCM and greys it out.
+Next to 20 Mbit of picture even 320 is under two percent of the file. Opus and
+FLAC were left out: AAC plays everywhere, and FLAC would only grow the file.
+The capture track is exactly what the device delivered —
 no resampling, no volume. See [Audio](Audio) for why that matters.
 
 **The mix is a plain sum**, made in qBlank, so the game is as loud in it as on
