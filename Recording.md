@@ -228,7 +228,7 @@ than handing over bytes the encoder was not opened for.
 | Layout | 8 bit | 10 bit, hardware | 10 bit, CPU |
 |---|---|---|---|
 | NV12 (hardware, x264 SDR) | `nv12` | `p010le` | — |
-| I420 (x265, x264 HDR) | `yuv420p` | — | `yuv420p10le` |
+| I420 (x265, SVT-AV1, x264 HDR) | `yuv420p` | — | `yuv420p10le` |
 | I444 (4:4:4 switch) | `yuv444p` | `yuv444p16le` | `yuv444p10le` |
 
 Hardware encoders take ten bits in the top of the word, the CPU encoders in the

@@ -182,7 +182,9 @@ from before 6.1 has no 4:4:4 answers; the tab then says to test again.
 previous answers and so changed nothing on a second press.
 
 It is **discarded when the graphics adapter or the ffmpeg build changes** — both
-of those invalidate every answer in it.
+of those invalidate every answer in it. The signature also carries a number that
+goes up when qBlank learns new encoders, so an old cache does not hide them; 3
+since H.265 on Quick Sync and AMF and SVT-AV1.
 
 ## The two automatic modes
 
@@ -197,3 +199,6 @@ cannot play.
 
 Hardware encoders precede the CPU encoders in both orders. Each mode takes the
 first entry of its order that passed the test.
+
+SVT-AV1 is only ever chosen by hand. Live at 1080p60 it wants a big CPU, and a
+machine with one nearly always has a graphics card that encodes AV1 itself.

@@ -30,7 +30,9 @@ Anything an encoder has no opinion about is **greyed out rather than hidden**,
 which says "your card cannot" instead of "qBlank cannot".
 
 `Recorder::FamilyOf()` maps an ffmpeg encoder name onto one of four families by
-suffix — `_nvenc`, `_amf`, `_qsv`, and everything else as software.
+suffix — `_nvenc`, `_amf`, `_qsv`, and everything else as software. SVT-AV1
+(`libsvtav1`) is software. H.265 on Quick Sync and AMF (after 7.1.1) uses the
+options of H.264 there; it has not run on real Intel or AMD hardware yet.
 
 The [lossless encoders](Recording#lossless) take none of these settings: rate
 control and the rest are greyed out.
@@ -59,6 +61,7 @@ case Family::Qsv:
   if (quality) pair("global_quality", qualityLevel);   // no rc at all
 default:
   if (quality) pair("crf", qualityLevel);
+  if (svtav1 && !quality) pair("maxrate", "0");
 ```
 
 Quick Sync has no `rc`: what it does follows from **which** of bitrate or quality
@@ -80,6 +83,22 @@ all.
 **Constant quality sends no bitrate** (`bit_rate = 0`). A quality target and a
 bitrate are contradictory instructions and the encoders resolve them by quietly
 ignoring one; better to send only one.
+
+### SVT-AV1: constant runs as variable
+
+SVT-AV1 takes a ceiling only with `crf`, so variable goes without one
+(`maxrate=0`). Constant it holds only in its low-delay structure
+(`pred-struct=1`), and that is too slow to record live. Measured with ffmpeg at
+1080p60 on 16 threads:
+
+| Preset | Low delay, CBR | Random access, VBR |
+|---|---|---|
+| 9 | 58 fps | 135 fps |
+| 8 | 43 fps | 98 fps |
+
+In qBlank at 640×360 it also stalled on every keyframe, two frames left out
+each time. So constant goes to SVT-AV1 as variable, and the settings say so
+under the rate control.
 
 ### One quality scale for every encoder
 
@@ -119,18 +138,23 @@ but nobody finds that who is not told. Both are clamped to the same range.
 
 Seven steps, 0 fastest to 6 slowest.
 
-| Step | NVENC | Quick Sync | Software | AMF |
-|---|---|---|---|---|
-| 0 | `p1` | `veryfast` | `ultrafast` | `speed` |
-| 1 | `p2` | `faster` | `veryfast` | `speed` |
-| 2 | `p3` | `fast` | `faster` | `balanced` |
-| 3 | `p4` | `medium` | `medium` | `balanced` |
-| 4 | `p5` | `slow` | `slow` | `quality` |
-| 5 | `p6` | `slower` | `slower` | `quality` |
-| 6 | `p7` | `veryslow` | `veryslow` | `quality` |
+| Step | NVENC | Quick Sync | Software | AMF | SVT-AV1 |
+|---|---|---|---|---|---|
+| 0 | `p1` | `veryfast` | `ultrafast` | `speed` | `9` |
+| 1 | `p2` | `faster` | `veryfast` | `speed` | `8` |
+| 2 | `p3` | `fast` | `faster` | `balanced` | `7` |
+| 3 | `p4` | `medium` | `medium` | `balanced` | `6` |
+| 4 | `p5` | `slow` | `slow` | `quality` | `5` |
+| 5 | `p6` | `slower` | `slower` | `quality` | `4` |
+| 6 | `p7` | `veryslow` | `veryslow` | `quality` | `3` |
 
 AMF has three names, so the seven steps fold onto them. AMF also spells the
 option `quality` rather than `preset`.
+
+SVT-AV1 numbers its presets, lower is slower. 10 and up warn of artefacts
+outside its real-time mode, 12 is the same as 11, so the fastest step is 9.
+Measured with ffmpeg at 1080p60 on 16 threads: 9 at 128 fps, 8 at 101, 7 at 68;
+x265 `veryfast` at 82 for comparison.
 
 ### The old speed setting
 
@@ -145,7 +169,9 @@ if (const char* preset = PresetName(family, settings.preset)) {
 }
 ```
 
-Nobody's existing configuration changes meaning.
+Nobody's existing configuration changes meaning. For SVT-AV1 the speed setting
+takes the same steps as the table, `ultrafast` to `medium` being 9 to 5; the
+default `veryfast` is 8.
 
 ## Tuning
 
@@ -161,8 +187,12 @@ Nothing for Quick Sync or software.
 | | |
 |---|---|
 | NVENC | `rc-lookahead=` 8, 16, 24 or 32 |
-| Quick Sync | `look_ahead=1` |
+| Quick Sync, H.264 | `look_ahead=1` |
+| Quick Sync, H.265 and AV1 | `extbrc=1 look_ahead_depth=` 8, 16, 24 or 32 |
 | AMF | `preanalysis=1` |
+
+Up to 7.1.1 Quick Sync got `look_ahead=1` for AV1 as well. `av1_qsv` has no
+such option, so look-ahead did nothing there.
 
 Look-ahead lets the encoder see future frames before deciding how to spend bits
 on the current one. It costs latency inside the encoder, which does not matter
@@ -171,8 +201,9 @@ screen is not affected.
 
 ### Frames ahead
 
-NVENC only, since 7.1; before, the depth was always 32. **Frames ahead** picks
-8, 16, 24 or 32, greyed out while look-ahead is off. A value from a hand-edited
+NVENC since 7.1, before that the depth was always 32; Quick Sync with H.265 and
+AV1 after 7.1.1. **Frames ahead** picks 8, 16, 24 or 32, greyed out while
+look-ahead is off. A value from a hand-edited
 file is rounded up to the next eight.
 
 The frames are memory. Measured with ffmpeg on AV1 at 1440p, p7, AQ and
