@@ -504,6 +504,23 @@ switches it; both can be [system-wide](Shortcuts#system-wide).
 - A disk that fails or falls behind ends the replay with a toast. The
   recording, if any, runs on.
 
+## Markers
+
+Since 7.1.1. **Ctrl+Shift+F9** marks the picture on the screen; it can be
+[system-wide](Shortcuts#system-wide) like the rest. The file being written and
+every replay clip that holds the moment get a chapter there when they close.
+
+- **The slot, not the clock.** `AddMarker()` takes the slot the next picture is
+  sent in, the one shown now. Each open output keeps its own list, and the
+  session keeps one for clips still to come; a clip takes those between its
+  first picture and its last.
+- **Start, then Marker 1, 2 …** Each runs to the next, the last to the end. The
+  first chapter always begins at 0: MP4's chapter track cannot start later and
+  would pull the first marker back. A marker on the first picture names it.
+- **MKV and MP4**, written before the trailer. AVI has no chapters, so the key
+  says so instead. Without a recording or the replay running it says that.
+- The [remuxer](#containers-and-the-remuxer) copies the chapters into the MP4.
+
 ## The disk is asked elsewhere
 
 Since 6.0 nothing in a recording waits on the disk on the render thread. A
