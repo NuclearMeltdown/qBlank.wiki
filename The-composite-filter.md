@@ -2,7 +2,7 @@
 
 `src/render/shaders.h`, pass 1 (`kCleanPS`)
 
-![The Picture tab](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/settings-picture.png)
+![The composite filter settings](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/settings-composite.png)
 
 ![The same GameCube frame over composite, filter off and filter on](https://raw.githubusercontent.com/NuclearMeltdown/qBlank/main/docs/composite-before-after.png)
 
