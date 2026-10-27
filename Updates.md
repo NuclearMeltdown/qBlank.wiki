@@ -54,12 +54,20 @@ on top of the tab that had already answered.
 
 Nothing is downloaded until you ask. The startup check only asks.
 
-## "What is new"
+## Changelog
 
-Opens the changelog on the website (`StartupNotices::OpenChangelog()`), under
-`de/` when the program speaks German, rather than trying to render release notes
-in the notice. The page shows every release newest first, with its notes and its
-files. Since 7.1; before, the button opened the GitHub release page.
+**In the notice**, *Changelog* opens the changelog on the website
+(`ChangelogUrl()`), under `de/` when the program speaks German. The page shows
+every release newest first, with its notes and its files. The notice stays
+open, so *Install* is still there after reading. Up to 7.2 the button was
+called *What is new* and closed the notice.
+
+**In Settings → About**, a waiting update shows the notes of the newest release
+under *Changelog*, with *Full changelog* below them for the page. The release
+text is GitHub markdown written one way, so `DrawReleaseNotes()` draws it
+without a markdown parser: `**Heading**` lines in the accent colour, `- `
+lines as bullets, anything else as plain text. The updater cuts the text at a
+line after 1200 characters, so no bullet ends halfway.
 
 ## Errors
 
