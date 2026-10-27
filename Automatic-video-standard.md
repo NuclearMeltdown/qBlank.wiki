@@ -14,7 +14,7 @@ The setting is one `long` in the profile:
 
 | Value | Meaning |
 |---|---|
-| `0` | Leave alone — never call `put_TVFormat` |
+| `0` | Don't change — never call `put_TVFormat` |
 | `-1` | Automatic |
 | anything else | That standard, set once when the graph starts |
 
@@ -660,11 +660,11 @@ calls the same function. Each says something different:
 |---|---|
 | The round changed the standard | *Corrected by colour — was NTSC 4.43* |
 | The round confirmed it | *The colour confirms it — no change* |
-| The measurement alone was enough | *The colour checks out — no change* |
-| The round was void but the reading stood on its own | *The comparison was unusable, but the colour stands on its own — no change* |
+| The measurement alone was enough | *The colour is correct — no change* |
+| The round was void but the reading stood on its own | *Comparison unusable, the colour is correct on its own — no change* |
 | Nothing to compare against at this line count | *No other standard with 525 lines — no change* |
 | Undecided, and another attempt is coming | *The scene has too little colour — trying again in 3 s* |
-| Undecided after three attempts | *Nothing decides — the source is probably black and white* |
+| Undecided after three attempts | *No decision possible — the source is probably black and white* |
 | Discarded three times over | *The picture moved every time — no reliable comparison* |
 | The picture stayed black past the 30 s deadline | *The picture stayed too dark to compare — no change* |
 | No standard locked at all | *No standard locks — there is probably no signal* |

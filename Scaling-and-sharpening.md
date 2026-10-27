@@ -83,7 +83,7 @@ repeat too. The same grid at strength 5 or more, three looks running (about
 
 > Looks like pixel art, about 256 pixels wide. Set the source width?
 
-*Set* puts the width in; *Show me* opens the settings at *Source width* and
+*Set* puts the width in; *Show* opens the settings at *Source width* and
 changes nothing; *Ignore* keeps it quiet until the next start. After the
 notice the search stops. Never on HDMI, where the console scales its own
 pixels.

@@ -319,7 +319,7 @@ The setting has three states, encoded in one `long` in the profile:
 
 | Value | Meaning |
 |---|---|
-| `0` | Leave alone — never call `put_TVFormat` |
+| `0` | Don't change — never call `put_TVFormat` |
 | `-1` | Automatic |
 | anything else | That standard, set once when the graph starts |
 
