@@ -42,9 +42,9 @@ pixel instead of to a fraction of one.
 ### The problem it solves
 
 A capture card samples the active line at a fixed rate — 720 samples for BT.601,
-whatever the source is doing. A SNES draws **256** pixels across that same line,
-so each console pixel lands on about **2.8 samples**. Not a whole number, and
-already low-pass filtered by the card.
+whatever the source is doing. A SNES draws **256** pixels across most of that
+line, so each console pixel lands on about **2.5 samples**. Not a whole number,
+and already low-pass filtered by the card.
 
 Scale that straight to a window and the pixel boundaries fall wherever the
 arithmetic puts them: some console pixels come out three output blocks wide,
@@ -130,6 +130,19 @@ measured ([above](#how-blurred)). Its answer is a fixed weighting of the
 samples by their distance from the pixel's centre, worked out once per grid (`GridKernel()`, 8 knots, logged as
 `rebuild weights`), clamped to what the pixel's own samples span.
 
+### Even blocks
+
+Which console pixel a screen pixel shows was, until 7.2.2, the one under its
+centre. At a scale that is not whole that gives blocks of two widths: at 4.6
+screen pixels per console pixel, some came out four wide and some five. Integer
+scaling did not help, as it makes only the lines whole.
+
+Now a screen pixel that straddles a boundary is shared by area between the two
+console pixels. Every block covers the same width, 4.6 in that example, and the
+one pixel at its edge is the mix. Rows the same way. At a whole scale nothing
+straddles and the blocks stay hard. At most three more reads, only on boundary
+pixels.
+
 ### Cleanup per console pixel
 
 The card still hands one colour over as many: it desaturates by position, and
@@ -200,9 +213,8 @@ it, deliberately. That number is about vertical. Knowing how many lines a consol
 drew does not turn the 720 samples along each one back into the ones the card
 originally took.
 
-Pairs with integer scaling, which does the other half of the same job: the grid
-keeps the blocks even across a line, integer scaling keeps them even down the
-picture.
+Pairs with integer scaling: with whole lines no row needs a mixed pixel, so the
+blocks are hard top and bottom as well.
 
 The same number also feeds the [square pixels](#square-pixels) aspect mode.
 Here it decides where the edges sit; there it decides what shape the picture
@@ -280,24 +292,15 @@ how often the console switched it is nowhere in the signal. So the number comes
 from *Source width* under [the native pixel grid](#the-native-pixel-grid) — the
 same setting, read a second way.
 
-That setting counts across the **whole** active line, while the aspect is about
-the **cropped** picture, so it is scaled in the same proportion first. Without
-that step a GameCube would come out at 640 ÷ 448 = 1,43 instead of the 1,33
-every other mode shows it at.
+The console does not draw across the whole line the card samples. Its 256 or
+320 pixels take about 47.7 of the 53.3 µs, whatever the dot clock: a SNES puts
+256 of its 341 dots per line on 858 samples (525 lines) or 864 (625 lines), so
+644 or 649 of the 720 — the [measured](#where-the-grid-is) 2.534 per pixel. On
+an analogue source of up to 576 lines the count is spread over that share of
+the source width, then scaled with the crop.
 
-Measured on a PAL60 GameCube, source 720×480 cropped to 668×448, window
-1895×1115:
-
-| Source width | Columns after crop | Aspect | Picture |
-|---|---|---|---|
-| 640 · GameCube | 594 | 1,325 | 1478×1115 |
-| 256 · SNES | 238 | 0,530 | 591×1115 |
-| not specified | 668 | 1,491 | 1663×1115 |
-
-The 640 row lands on the same shape as `Source`, which is the point: on a
-console that already draws square pixels, the two modes agree. The 256 row is
-that same 448-line frame with a 256-column grid claimed over it — nonsense for
-this signal, and exactly right as arithmetic.
+Until 7.2.2 it was spread over all 720, and every pixel came out a tenth too
+narrow: a SNES at 256×224 showed at about 1,03 instead of 256 ÷ 224 = 1,14.
 
 ### Not specified
 
