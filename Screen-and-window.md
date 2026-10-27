@@ -96,19 +96,27 @@ Sound comes from **System sound without qBlank** in the
 
 ## Exclusive fullscreen
 
-Older games in exclusive fullscreen own the screen, and Windows shares that
+Windows' fullscreen optimizations, on by default, compose a game in exclusive
+fullscreen like a borderless window. The game still changes the display mode
+and minimises on Alt+Tab, yet both captures see it: F.E.A.R. 2 came through
+Desktop Duplication and Windows.Graphics.Capture alike.
+
+With the optimizations off for a game (*Disable fullscreen optimizations* in
+the .exe's compatibility settings), it owns the screen, and Windows shares that
 picture with no capture. qBlank cannot get past it, so it says so:
 
 - After **2 s** without a frame it asks `SHQueryUserNotificationState`. Silence
   alone says little: a desktop at rest sends nothing either.
 - `QUNS_RUNNING_D3D_FULL_SCREEN` on the captured screen, or the window's program
   in front: a toast, *A game holds the picture in exclusive fullscreen*, and the
-  advice to switch the game to windowed or borderless.
+  advice to turn the optimizations on or switch the game to windowed or
+  borderless.
+- A game that already sent pictures in that state is composed, and its loading
+  screens are silent too: it raises no toast.
 - Over once frames flow again. A stray one now and then does not count;
   Desktop Duplication lets the odd one through meanwhile.
 
-Tested with F.E.A.R. 2. A hook into the game, as OBS's game capture does, is
-not part of qBlank.
+A hook into the game, as OBS's game capture does, is not part of qBlank.
 
 ## Platforms
 
